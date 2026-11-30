@@ -1,0 +1,238 @@
+# Camera practice: how it works, and what it can check
+
+The learner opens a sign, taps **📷 Try with camera**, and signs to the front camera. The site watches their
+hands and says **"That looks right!"** (and gives the star), or gives one friendly hint at a time, such as
+*"I can see 3 fingers. Show 2."* or *"Use both hands for this sign."* It works in English, Hindi and Marathi,
+on phones and computers, in the sign pages and in the **Sign it!** game.
+
+## Privacy
+
+Everything runs inside the browser. Google's MediaPipe hand and body trackers (in `assets/vendor/mediapipe/`,
+Apache 2.0 licence) find 21 points on each hand and the shoulders in each camera frame, on the device.
+No picture or video is saved, uploaded or sent anywhere. The site hosts these files itself, so the camera
+feature doesn't depend on any outside service.
+
+## Three ways a sign is checked
+
+| Way | What happens | Signs |
+|---|---|---|
+| **Built-in check** | A rule written for the sign runs live. Hold the sign still for about half a second. | Vowels A E I O U, letter V, numbers 1 to 9, "good" (16 signs) |
+| **Taught by a signer** | An ISL signer records the sign 3 or more times with **Teach the camera**. The learner presses Start, signs, and puts their hands down. Their movement is compared with the signer's samples. | All other signs, once taught |
+| **Practice mode** | The camera is a mirror, with the sign's video or picture in the corner. A grown-up checks. | Signs not taught yet |
+
+A sign taught by a signer always uses the signer's samples, even if it also has a built-in check. So if your
+signer signs "3" or "good" differently, they can simply teach it and their version wins.
+
+**Today, 50 of the 60 signs are checked by the camera.** 16 use a built-in check, and 34 were learned from the
+ISL dictionary channel's own clips (RKMVU-CBE, youtube.com/@isldictionary): consonants B to Z, number 10, mother,
+father, baby, brother, sister, grandmother, grandfather, family, friend, love, thank you, sorry and wait.
+The other 10 (uncle, aunt, hello, bye, please, yes, no, good morning, good night, how are you) have no dictionary
+clip, so they stay in practice mode until a signer teaches them.
+The learned checks have not yet been tried by a real person. If one says "no" to a correct sign or "yes" to a wrong
+one, a signer can re-teach it with **Teach the camera**; their samples then win on that device.
+Known weak spots: S and baby are still loose. These may reject correct signing because even the dictionary's own
+samples vary more than the allowed limit: S, baby, brother, sister, mother, grandmother, grandfather, family, love,
+friend, wait. D, F, G, H, J, P and S rest on only 2 samples each. Have a signer test these first.
+This is on purpose, for the same reason videos wait for a signer's approval: I can't be sure how every ISL sign
+is formed in your region, and a checker that says "right" to a wrong sign would teach children the wrong sign.
+
+### How the 34 signs were learned from the videos
+`tools/learn-from-videos.html` plays each sign's dictionary clip in the browser, watches it with the same hand
+tracker, and saves several samples per sign (both performances in each word video, several passes for letters).
+`node tools/recalibrate.js sign-templates.js > new.js` then drops odd samples and sets how strict each sign is,
+so it still tells apart signs that look alike (for example brother and sister). Only hand numbers are saved.
+
+### Teaching the camera (for the ISL signer)
+1. Open the site with `?signer=1` at the end of the address, for example `https://yoursite/en.html?signer=1`.
+   (`?signer=0` hides it again.) A **Teach the camera** box appears under the camera on each sign.
+2. Open a sign, turn on the camera, type your name, and press **Record a sample**. After the 3-2-1, sign it the way
+   you'd teach a child, then put your hands down. Do this 3 to 5 times. Small natural differences between
+   samples are good: they teach the camera how much a sign can vary.
+3. The sign is now checked on that device. Try it yourself, and try it wrong on purpose, to see that it says no.
+4. Press **Download sign-templates.js** and replace `sign-templates.js` on the website with it. Now it works for everyone.
+
+Only numbers about the hands are saved (finger bends, which way the palm faces, where the hands are and how far
+they move). Samples recorded in good light, with shoulders and both hands in frame, work best.
+
+### How the comparison works
+Each frame becomes a short list of numbers per hand: how bent each finger is, how spread the fingers are,
+which way the palm faces and the hand points, and where the hand is compared with the shoulders.
+The attempt and each signer sample are lined up in time (so slower or faster signing still matches), and compared.
+The signer's own samples set how much difference is allowed. The attempt is also mirrored, so a left-handed
+child signing with their left hand still matches. If the attempt is closer to a *different* taught sign in the
+same topic, the site says so: *That looks like "father".*
+
+## ISL dictionary videos and step-by-step text
+
+Each sign page follows the ISL dictionary channel (RKMVU-CBE). 50 signs play the matching clip from its videos
+(`video-links.js`): all 26 letters, numbers 1 to 10, mother, father, baby, brother, sister, grandmother, grandfather,
+family, friend, love, thank you, sorry, good and wait. The channel has no clip for uncle, aunt, hello, bye, please,
+yes, no, good morning, good night or how are you, so those keep practice mode until a signer records them.
+
+Under the video, signs with a built-in check show a step-by-step breakdown in en/hi/mr (`assets/sign-pictures.js`):
+which hand, which fingers, and where they touch. For example, the vowels are the right first finger touching one
+fingertip of the open left hand (A thumb, E first finger, I middle, O ring, U little). The camera checks exactly that.
+
+Moving signs and signs at the face can't be learned from a YouTube video by the site: the camera needs a few
+recordings from a real person with **Teach the camera**. A parent or signer can record each one in about a minute,
+copying the dictionary clip.
+
+## Sign pictures and how-to text
+
+When a sign has no checked video, its page shows a picture of the sign with short how-to text, in all three languages.
+
+* **Alphabet (26):** the pictures from the ISL alphabet chart you sent, cut into one picture per letter in `assets/signs/alphabet/`. Check you have permission to use the chart if it came from elsewhere.
+* **Drawn now (10):** numbers 1 to 9 and "good", in `assets/sign-pictures.js`. Each picture is made
+  from a short description (which fingers are out, where the hand is), so a signer can correct one by changing numbers.
+  **Please have your signer look at these 10.**
+* **From the signer (the other 49):** when the signer records a sign with **Teach the camera**, the site draws a
+  picture from their last sample: their hand shapes, where the hands are against the body, and a dashed arrow for
+  movement. The signer writes the how-to text under it and ticks **This picture and text are right**. Only then do
+  learners see it. It goes into `sign-templates.js` with the samples, so the same download puts it on the website.
+  Write the text first, then tick the box (the text is saved when the box is ticked).
+
+A checked video, when there is one, is still shown instead of the picture.
+
+## Sign-by-sign audit
+
+How each sign is formed below is my reading of the commonly taught ISL form (ISLRTC style). ISL varies by region,
+so your signer has the final say. **Confidence** means how far the camera can be trusted once the check is on:
+
+* **High**: one clear hand shape. Hand tracking is very good at this.
+* **Medium**: two hands, hands touching, movement, or a place on the body. Usually right, sometimes fooled.
+* **Low**: small details, two-part signs, or signs that look alike. The answer is a hint, and the site tells the family to check too.
+
+What a single camera can't see well: **touch** (it sees fingers are close, not that they touch), **overlap**
+(when one hand covers the other, tracking can lose fingers), **depth** (movement toward the camera),
+and **facial expression** (it checks hands only; ISL uses the face for questions and feelings).
+
+### Alphabet (26)
+
+ISL letters are mostly two-handed. Following the alphabet chart: A is the two thumbs together, E is one index
+finger touching the tip of the other index finger, I is a fingertip touching the raised index finger, and O and U
+are one-handed. The reference video signs E differently from the chart, so no letter has a built-in check.
+(An earlier version wrongly used "touch thumb, index, middle, ring, little tip" for A E I O U. That is BSL, not this chart.)
+
+| Letter | What the camera must see | Check | Confidence | Why |
+|---|---|---|---|---|
+| A | Two fists, thumbs up, thumbs touching | Signer | Medium | Hands touch; thumbs are small. |
+| E | Varies: the chart shows a finger touching the other index finger; the reference video (Delhi ISL) shows one finger laid on three fingers | Signer | Medium | Sources disagree, so the signer decides. |
+| I | Index finger up; the other hand touches its tip from above | Signer | Medium | Hands overlap. |
+| O | One hand, fingers curved into an O | Signer | High | One clear hand shape. |
+| U | One hand, U shape | Signer | High | One clear hand shape. |
+| B | Two hands held together, still | Signer | Medium | Hands overlap. |
+| C | One curved hand, still | Signer | High | One clear hand shape. |
+| D | Two hands, one shaping against the other, still | Signer | Medium | Hands overlap. |
+| F | Two hands, fingers laid across each other | Signer | Medium | Hands overlap. |
+| G | Two fists together | Signer | Medium | Hands overlap. |
+| H | Palm moves across the other palm | Signer | Medium | Movement plus overlap. |
+| J | A drawn movement | Signer | Medium | Movement is checked as a whole. |
+| K | Two hands in contact, still | Signer | Medium | Hands overlap. |
+| L | Finger and palm, or an L hand shape (varies) | Signer | Medium | Form varies by region. |
+| M | Three fingers laid on the other palm | Signer | **Low** | Overlap, and very like N. |
+| N | Two fingers laid on the other palm | Signer | **Low** | Overlap, and very like M. |
+| P | Two hands in contact, still | Signer | Medium | Hands overlap. |
+| Q | Two hands in contact, still | Signer | Medium | Hands overlap. |
+| R | Finger curled against the other palm | Signer | Medium | Hands overlap. |
+| S | Little fingers hooked together | Signer | Medium | Small fingers, overlap. |
+| T | Index tip against the side of the other hand | Signer | Medium | Hands overlap. |
+| V | V hand shape (one or two hands, varies) | Signer | Medium | Form varies by region. |
+| W | Fingers interlaced | Signer | **Low** | Heavy overlap: tracking loses fingers. |
+| X | Index fingers crossed | Signer | Medium | Hands overlap. |
+| Y | Two hands in contact, still | Signer | Medium | Hands overlap. |
+| Z | A drawn movement | Signer | Medium | Movement is checked as a whole. |
+
+### Numbers (10)
+
+| Number | What the camera must see | Check | Confidence | Why |
+|---|---|---|---|---|
+| 1 | Index finger up, others folded | Built-in | High | Tested on real hand photos: right. |
+| 2 | Index and middle up | Built-in | High | Tested: right, and "1" and a thumbs-up are rejected. |
+| 3 | Thumb, index, middle up (or index, middle, ring) | Built-in | High | Both common forms accepted. The thumb must be clearly out, so "2" isn't taken for "3". |
+| 4 | Four fingers up, thumb folded | Built-in | High | Tested: an open hand is not taken for 4. |
+| 5 | Open hand | Built-in | High | Tested on real photos: right. |
+| 6 to 9 | One-hand shapes | Signer | High | Shapes vary a lot by region in ISL, so the signer teaches them. Once taught, hand shapes are what the camera checks best. |
+| 10 | One or two hands, may shake | Signer | Medium | Varies by region; may include movement. |
+
+The number checks count raised fingers and say *"I can see 3 fingers. Show 2."*, which works well for
+children learning to count.
+
+### Family (12)
+
+Many ISL family signs are made at the face: at the nose (for women, from the nose ring) or the upper lip
+(for men, from the moustache), often followed by a second part. The camera knows where the hands are compared
+with the shoulders, so it can tell "at the nose" from "at the chest", but not small differences on the face.
+
+| Sign | What the camera must see | Check | Confidence | Why |
+|---|---|---|---|---|
+| mother | Hand at the nose | Signer | Medium | Clear place, but looks like other women's signs. |
+| father | Hand at the upper lip | Signer | Medium | Clear place, but looks like other men's signs. |
+| baby | Arms rocking | Signer | Medium | Big movement is easy; arms partly leave the frame on phones. |
+| brother | Man sign plus a second part | Signer | **Low** | Two parts; looks like father, uncle. |
+| sister | Woman sign plus a second part | Signer | **Low** | Two parts; looks like mother, aunt. |
+| grandmother | Woman sign plus "old" | Signer | **Low** | Two parts; looks like mother. |
+| grandfather | Man sign plus "old" | Signer | **Low** | Two parts; looks like father. |
+| uncle | Man sign plus a second part | Signer | **Low** | Two parts; looks like brother. |
+| aunt | Woman sign plus a second part | Signer | **Low** | Two parts; looks like sister. |
+| family | Two hands moving together | Signer | Medium | Movement is checked as a whole. |
+| friend | Two hands linked | Signer | Medium | Hands overlap. |
+| love | Hands crossed on the chest | Signer | Medium | Hands overlap the body and each other. |
+
+When several family signs are taught, the site also checks the attempt against the look-alikes and says
+*That looks like "aunt"* instead of a wrong "right". That makes the low-confidence signs much safer.
+
+### Greetings (12)
+
+| Sign | What the camera must see | Check | Confidence | Why |
+|---|---|---|---|---|
+| hello | Hand raised, wave or from the forehead | Signer | Medium | Movement near the head. |
+| bye | Wave | Signer | Medium | A wave is easy to see. |
+| thank you | Flat hand from the chin, moving out | Signer | Medium | The movement goes toward the camera, which is hard to see. |
+| please | Hand movement at the chest | Signer | Medium | Movement is checked as a whole. |
+| sorry | Hand circling on the chest, sorry face | Signer | **Low** | The face is part of the sign. Camera checks hands only. |
+| yes | Small nodding hand | Signer | **Low** | Small movement; face often nods too. |
+| no | Hand or finger shake | Signer | Medium | Clear side-to-side movement; face may be part of it. |
+| good morning | "good" plus "morning" | Signer | **Low** | Two parts. |
+| good night | "good" plus "night" | Signer | **Low** | Two parts. |
+| how are you? | Two parts, question face | Signer | **Low** | Two parts, and the question face matters. |
+| good | Thumb up, fingers in a fist | Built-in | High | Tested on real photos: right; a fist and "1" are rejected. |
+| wait | Open palm held out | Signer | Medium | Simple, but small movement differences matter. |
+
+### Summary
+
+| | Signs |
+|---|---|
+| Checked by the camera now (built-in) | 6: numbers 1 to 5, good |
+| Waiting for a signer to teach them | 54 |
+| High confidence | 13: numbers 1 to 9, C, O, U, good |
+| Medium | 33: most letters, 10, most family signs and greetings |
+| Low (the site tells the family to check too) | 14: M, N, W, brother, sister, grandmother, grandfather, uncle, aunt, sorry, yes, good morning, good night, how are you? |
+
+Signs that use the face (sorry, yes, no, how are you?) say "The hands look right. Ask a grown-up to check the rest."
+instead of a plain "right".
+
+## What was tested
+
+* Real hand photos played to a fake webcam in a real browser: "1", "2", "5" and thumbs-up are recognised;
+  "2" shown for "1" says *"I can see 2 fingers. Show 1."*; a thumbs-up and a fist are not taken for numbers or "good".
+* The E check on real hand landmarks placed tip to tip: it accepts the index fingertip only, and not a fingertip folded into a fist.
+* "2" is not taken for "3" or "4", and an open hand is not taken for "4" (the thumb check was tightened after testing).
+* Teach the camera with the signer clip in `tools/`: 3 samples recorded, then the same clip is accepted
+  (well inside the limit), a one-hand "2" is rejected with *"Use both hands"*, and two open hands are rejected.
+* The **Sign it!** game with the camera on: a correct sign gives the star and moves to the next picture by itself.
+* English, Hindi and Marathi pages, phone and computer widths, light and dark.
+
+How strict a signer-taught check is (the limit in `assets/camera.js`, `FLOOR` and `worst * 1.4 + 0.12`) is a first
+guess. It needs tuning with real children: if it says "not quite" to good signs, raise it; if it accepts wrong signs, lower it.
+
+Not yet tested: children's hands, many skin tones and lighting conditions, and low-end phones. Please trial it
+with a few families and your signer before relying on it, and tell me which signs give wrong answers.
+
+## Files
+
+* `assets/camera.js`: camera, hand tracking, checks and feedback
+* `assets/sign-checks.js`: how each sign is checked and how far to trust it (this audit, as data)
+* `sign-templates.js`: signer samples and approved pictures, made by **Teach the camera**
+* `assets/sign-pictures.js`: the drawn pictures and how-to text, and the list of chart pictures
+* `assets/signs/alphabet/`: one picture per letter, cut from the ISL alphabet chart
+* `assets/vendor/mediapipe/`: MediaPipe Tasks Vision 1.2.2 and its hand and body models (about 28 MB, loaded only when the camera is turned on)
