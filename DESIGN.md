@@ -1,7 +1,6 @@
 # Design: "a night mela of signs" (Dec 2026)
 
-The look mixes two Scarlet Recap pages (Jhoom: pink-to-purple ground, cream cards, yellow display type,
-rolling ribbon; Navrang: deep crimson, rainbow rule, a framed 3D scene) with bold comic phone screens
+The look mixes two Scarlet Recap pages (Jhoom: pink-to-purple ground, cream cards, yellow display type; Navrang: deep crimson, rainbow rule, a framed 3D scene) with bold comic phone screens
 (thick ink outlines, hard offset shadows, chunky buttons, tilted stickers). All tokens live at the top of
 `assets/styles.css`; change them there, never inline.
 
@@ -13,7 +12,7 @@ rolling ribbon; Navrang: deep crimson, rainbow rule, a framed 3D scene) with bol
 | `--ink`, `--line` | `#22092F` | Text on cream; every outline and hard shadow |
 | `--sun` | `#FFC72C` | Headings on the ground, primary buttons, stars |
 | `--teal` `--marigold` `--rose` `--violet` | `#12B5CB` `#FF8A1F` `#FF3D7F` `#9D6EFF` | Topic colours (names used by `signs.js`; do not rename) |
-| `--rainbow` | 7 stripes | The rule under the top bar, the top edge of cards and the sheet |
+| `--rainbow` | 7 stripes | The progress bar under the top bar (revealed as stars are earned), the top edge of cards and the sheet |
 
 Dark = the same mela at night (plum ground, plum cards, cream text). High contrast flattens everything
 to black/white with no gradient. Settings colours keep their saved names (`indigo` = pink-purple default,
@@ -32,10 +31,8 @@ down into their shadow on `:active` (translate 4px, shadow 1px). Radius 22px car
 Stickers (topic icons, numbered steps, star badges) sit rotated ±6–14deg.
 
 ## Signature pieces
-- **Sign wheel** (`assets/stage.js`): raw WebGL point sprites, rings of rainbow comic dots plus floating
-  letters (English + Devanagari) and stars. Drag to spin, tap for a wave. Home page only; unmounted on
-  every page change and before any sheet opens (context released). Still 2D picture on reduced motion,
-  data saver, 2G, under 2 GB memory or under 4 cores.
+- **Progress bar** (`progressBar()` in `app.js`, on home and topic pages): stars earned out of all 60
+  signs; the rainbow fills in from the left as the family learns.
 - **Opening animation** (`intro()` in `app.js`): logo hands meet, rainbow petals burst, letters drop, then
   the screen closes into the top-bar logo. Once per visit (`sessionStorage hsh-intro`), over the already
   drawn page, tap or any key skips, never with reduced motion.
@@ -47,3 +44,7 @@ Stickers (topic icons, numbered steps, star badges) sit rotated ±6–14deg.
 Ease-out `cubic-bezier(.16,1,.3,1)` for entrances, a small spring overshoot for presses and stickers.
 Everything goes through `--t` and is cut to near zero by `data-motion="reduce"`. Animate transform and
 opacity only; no `backdrop-filter` on the sheet (camera and video live there).
+
+## Removed on request (15 Dec 2026)
+The 3D sign wheel (WebGL), the rolling word ribbon, and the picture + word under each alphabet letter
+(alphabet cards show the letter alone). Don't bring them back unless asked.

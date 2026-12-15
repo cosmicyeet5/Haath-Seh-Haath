@@ -1,6 +1,6 @@
 /* Haath Se Haath design system: "a night mela of signs".
    A bright festival ground (pink to purple), cream cards with thick ink outlines and hard shadows,
-   sun-yellow wide headings, a seven-colour rainbow rule, and tilted stickers.
+   sun-yellow headings, a rainbow progress bar, and tilted stickers.
    One font family (Baloo 2) for English, Hindi and Marathi: extra-bold for headings, regular for reading.
    Everything reads from the tokens below, so the Settings panel (assets/prefs.js) can switch
    light/dark, high contrast, colour, text size and animations by setting attributes on <html>:
@@ -211,8 +211,24 @@ button.pill:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(-
 .acctmenu button { justify-self: start; }
 @media (max-width: 560px) { .acct { margin-left: auto; } .acctmenu { right: 0; } }
 
-/* The rainbow rule under the top bar */
-.rule { height: 6px; margin-top: 12px; border-radius: 99px; background: var(--rainbow); box-shadow: 0 2px 0 var(--line); }
+/* Progress bar under the top bar: the rainbow is revealed as stars are earned */
+.progress { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.ptrack {
+  position: relative; flex: 1; height: 18px; border-radius: 99px; overflow: hidden;
+  background: var(--rainbow); border: var(--bw) solid var(--line); box-shadow: var(--sh-s);
+}
+.ptrack::after { /* the part still to learn */
+  content: ""; position: absolute; top: 0; bottom: 0; right: 0; left: var(--p); background: var(--surface);
+  border-left: 2px solid var(--line); animation: reveal calc(1s * var(--t)) var(--ease-out) .2s both;
+}
+.ptrack[style*="--p:0.0%"]::after { border-left: 0; }
+@keyframes reveal { from { left: 0; } }
+.plabel {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; font-weight: 800; font-size: calc(15px * var(--fs));
+  color: var(--on-ground); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.plabel .ic { color: var(--sun); filter: drop-shadow(1px 1px 0 var(--line)); }
+:root[data-contrast="high"] .ptrack { background: var(--ink); }
 
 /* Settings button and panel (assets/prefs.js) */
 .prefwrap { position: relative; }
@@ -281,31 +297,7 @@ main { position: relative; padding-block: 0 64px; }
 .greet { display: grid; gap: 10px; align-content: center; }
 .greet h1 { font-size: calc(clamp(34px, 9.6vw, 70px) * var(--fs)); }
 .greet p { color: var(--on-ground-2); max-width: 46ch; font-size: calc(18px * var(--fs)); font-weight: 500; }
-@media (min-width: 860px) {
-  .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 32px; align-items: center; padding-top: 34px; }
-}
-
-/* The sign wheel: a framed window holding the 3D canvas (assets/stage.js) */
-.stagebox { display: grid; gap: 8px; justify-items: center; }
-.wheel {
-  position: relative; width: 100%; aspect-ratio: 16 / 11; max-height: 360px; border-radius: 30px; overflow: hidden;
-  border: var(--bw) solid var(--line); box-shadow: var(--sh-l);
-  background:
-    radial-gradient(60% 55% at 50% 58%, color-mix(in srgb, var(--rose) 45%, transparent), transparent 70%),
-    radial-gradient(circle, rgba(255, 199, 44, .2) 1.2px, transparent 1.8px) 0 0 / 18px 18px,
-    linear-gradient(180deg, #2C0B3E, #12061C);
-}
-.wheel::before { /* a sun-yellow inner frame, like a lit window */
-  content: ""; position: absolute; inset: 7px; border-radius: 23px; border: 4px solid var(--sun); pointer-events: none; z-index: 2;
-  box-shadow: inset 0 0 0 3px var(--line);
-}
-.wheel canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
-.wheel canvas:active { cursor: grabbing; }
-.wheel .wfall { position: absolute; inset: 0; display: grid; place-items: center; }
-.wheel .wfall svg { width: 58%; height: auto; }
-.stagehint { font-size: calc(15px * var(--fs)); font-weight: 600; color: var(--on-ground-2); font-stretch: 88%; text-align: center; }
-@media (max-width: 559px) { .wheel { aspect-ratio: 16 / 10; } }
-:root[data-contrast="high"] .wheel { background: #000; }
+@media (min-width: 860px) { .hero { padding-top: 34px; } }
 
 /* Topic tiles: cream cards with a coloured face, an ink outline and a hard shadow, pressed like a real button */
 .topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; margin-top: 26px; }
@@ -339,20 +331,6 @@ main { position: relative; padding-block: 0 64px; }
 .meter .fill[style*="width:0%"] { box-shadow: none; }
 @keyframes grow { from { transform: scaleX(0); } }
 :root[data-contrast="high"] .topic .face::before { display: none; }
-
-/* Ticker band: topic names roll past on a tilted ink ribbon */
-.ticker {
-  margin: 34px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0; background: var(--ink); color: var(--sun);
-  border-block: var(--bw) solid var(--sun); transform: rotate(-2deg); overflow: hidden; padding: 9px 0;
-}
-:root[data-theme="dark"] .ticker, :root:not([data-theme="light"]) .ticker { background: #0B0414; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .ticker { background: #22092F; } }
-.ticker .track { display: flex; width: max-content; animation: roll calc(38s / max(var(--t), .001)) linear infinite; }
-.ticker span { font-family: var(--display); font-stretch: var(--wide); font-weight: 800; font-size: calc(clamp(20px, 5.4vw, 30px) * var(--fs)); line-height: 1.2; white-space: nowrap; display: inline-flex; align-items: center; gap: 18px; padding-right: 18px; text-transform: uppercase; }
-.ticker span .ic { color: var(--rose); width: .8em; height: .8em; }
-@keyframes roll { to { transform: translateX(-50%); } }
-:root[data-motion="reduce"] .ticker .track { animation: none; }
-:root[data-contrast="high"] .ticker { transform: none; background: #000; color: #fff; border-color: #fff; }
 
 /* For parents: a cream card with a rainbow top edge and numbered stickers */
 .howto {
@@ -660,12 +638,11 @@ form.auth { display: grid; gap: 12px; }
 
 /* ---------- Motion ---------- */
 /* Entrances: when a page opens, its tiles rise and settle one after another. */
-#app.enter .topic, #app.enter .card, #app.enter .howto, #app.enter .langbtn, #app.enter .authcard, #app.enter .greet > *, #app.enter .stagebox, #app.enter .topichead, #app.enter .tipline, #app.enter .play, #app.enter .lesson, #app.enter .langhero > * {
+#app.enter .topic, #app.enter .card, #app.enter .howto, #app.enter .langbtn, #app.enter .authcard, #app.enter .greet > *, #app.enter .topichead, #app.enter .tipline, #app.enter .play, #app.enter .lesson, #app.enter .langhero > * {
   animation: rise calc(.6s * var(--t)) var(--ease-out) both;
   animation-delay: calc(min(var(--i, 0), 14) * 32ms);
 }
 #app.enter .greet > :nth-child(2), #app.enter .tipline { --i: 2; }
-#app.enter .stagebox { --i: 3; }
 #app.enter .howto { --i: 6; }
 @keyframes rise { from { opacity: 0; transform: perspective(700px) translateY(26px) rotateX(-14deg); } }
 #app.enter .card, #app.enter .topic { animation-name: riseCard; }
@@ -736,7 +713,6 @@ form.auth { display: grid; gap: 12px; }
 @keyframes introOut { to { clip-path: circle(0% at var(--ox, 40px) var(--oy, 40px)); } }
 .intro.skip { animation: introSkip .2s ease forwards; }
 @keyframes introSkip { to { opacity: 0; } }
-.wheel[data-mode="still"] + .stagehint { display: none; }
 @media (max-width: 560px) { .band .tools.solo { width: auto; } }
 @media (max-width: 560px) {
   .avatarbtn .who { display: none; }
@@ -744,3 +720,7 @@ form.auth { display: grid; gap: 12px; }
   .band .tools { gap: 6px; }
 }
 main { overflow-x: clip; }
+
+/* Alphabet cards show the letter alone, bigger */
+.card.letter { padding: 18px 8px; align-content: center; min-height: 128px; }
+.card.letter .glyph { font-size: calc(74px * var(--fs)); }

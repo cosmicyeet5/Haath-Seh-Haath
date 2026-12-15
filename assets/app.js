@@ -17,24 +17,14 @@
   const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
   let booted = false;
   function go(draw) {
-    const run = () => { stageOff(); app.classList.add("enter"); draw(); afterDraw(); };
+    const run = () => { app.classList.add("enter"); draw(); };
     if (booted && document.startViewTransition && !reduced() && !document.hidden && !document.querySelector(".sheet:not(.closing)")) document.startViewTransition(run);
     else run();
     booted = true;
   }
   // Redraw in place (for example after closing a sign), without replaying the entrance.
-  function quiet(draw) { stageOff(); app.classList.remove("enter"); draw(); afterDraw(); }
+  function quiet(draw) { app.classList.remove("enter"); draw(); }
 
-  // The spinning sign wheel on the home page (assets/stage.js). It starts once the page is drawn and the
-  // browser is idle, and it is switched off whenever the page changes or a sign opens, so it never
-  // competes with videos or the camera.
-  function stageOff() { if (window.HSHStage) window.HSHStage.unmount(); }
-  function afterDraw() {
-    const w = document.getElementById("wheel");
-    if (!w || !window.HSHStage) return;
-    const start = () => { if (document.getElementById("wheel") === w && !overlay) window.HSHStage.mount(w); };
-    if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 1200 }); else setTimeout(start, 300);
-  }
 
   // The logo: two hands meeting on a sun-yellow sticker, a little spark above.
   // Each part has its own class so the opening animation can move them.
@@ -67,8 +57,7 @@
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
-    skip: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>',
-    spark: '<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" stroke="none"/>'
+    skip: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>'
   };
   const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
   const prefsBtn = strings => window.HSHPrefs ? window.HSHPrefs.button(strings) : "";
@@ -108,7 +97,7 @@
     const blurbs = { en: "Learn in English", hi: "हिंदी में सीखें", mr: "मराठीत शिका" };
     app.classList.add("enter");
     app.innerHTML = `<header class="band gutter"><div class="inner topbar"><span class="brand">${mark()}<span><b>Haath Se Haath</b><span class="tag">हाथ से हाथ</span></span></span>
-        <div class="tools solo">${prefsBtn(window.STRINGS.en)}</div></div><div class="inner rule" aria-hidden="true"></div></header>
+        <div class="tools solo">${prefsBtn(window.STRINGS.en)}</div></div></header>
       <main class="gutter authwrap"><div class="langhero">
         ${mark("big")}
         <h1 class="display">Choose your language</h1>
@@ -198,7 +187,17 @@
         ${prefsBtn(T)}
       </div>
     </div>
-    <div class="inner rule" aria-hidden="true"></div>`;
+    ${progressBar()}`;
+  }
+  // How far the family has got: stars earned out of every sign on the site. The rainbow fills in as they learn.
+  function progressBar() {
+    const total = TOPICS.reduce((n, t) => n + t.signs.length, 0);
+    const n = Math.min(total, TOPICS.reduce((k, t) => k + starCount(t), 0));
+    const text = fill(T.practised, { a: n, b: total });
+    return `<div class="inner progress" role="progressbar" aria-label="${esc(T.starsTitle)}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${n}" aria-valuetext="${esc(text)}">
+      <span class="ptrack" style="--p:${(n / total * 100).toFixed(1)}%" aria-hidden="true"></span>
+      <span class="plabel" aria-hidden="true">${icon("star")}${esc(text)}</span>
+    </div>`;
   }
   function acctMenu(open) {
     const m = document.getElementById("acctmenu"), b = document.querySelector("[data-acct]");
@@ -224,7 +223,7 @@
     app.innerHTML = `<header class="band gutter"><div class="inner topbar">
         <span class="brand">${mark()}<span><b>${esc(T.brand)}</b><span class="tag">${esc(T.tagline)}</span></span></span>
         <div class="tools">${langNav()}${prefsBtn(T)}</div>
-      </div><div class="inner rule" aria-hidden="true"></div></header>
+      </div></header>
       <main class="gutter authwrap"><div class="authcard">
         <h1>${esc(T.signinTitle)}</h1>
         <p class="lede">${esc(T.signinSub)}</p>
@@ -291,14 +290,11 @@
   function home() {
     current = null;
     const name = user ? (user.name || "").split(" ")[0] : "";
-    // The ribbon of words that rolls across the page: the name and the four topics, in this language.
-    const tick = [T.brand, ...TOPICS.map(t => t.name[LANG]), T.tagline].map(w => `<span>${esc(w)}${icon("spark")}</span>`).join("");
     app.innerHTML = `<header class="band gutter">${topbar()}</header>
       <main class="gutter">
         <div class="inner">
           <section class="hero">
             <div class="greet"><h1 class="display">${esc(name ? fill(T.hello, { name }) : T.helloNoName)}</h1><p>${esc(T.helloSub)}</p></div>
-            <div class="stagebox"><div class="wheel" id="wheel"></div><p class="stagehint" aria-hidden="true">${esc(T.stageHint)}</p></div>
           </section>
           <nav class="topics" aria-label="${esc(T.topics)}">${TOPICS.map((t, idx) => {
             const n = starCount(t), total = t.signs.length;
@@ -309,7 +305,6 @@
               </span>
             </button>`; }).join("")}</nav>
         </div>
-        <div class="ticker" aria-hidden="true"><div class="track">${tick}${tick}</div></div>
         <div class="inner">
           <section class="howto"><h2>${esc(T.parentsTitle)}</h2>
             <ol class="steps">${T.parentSteps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
@@ -344,11 +339,11 @@
         <div><button class="play" data-play="${t.id}">${icon("play")}${esc(T.play)}</button></div>
         ${lessonHtml(t)}
         <div class="grid">${t.signs.map(s => `
-          <button class="card${stars[s.key] ? " done" : ""}" style="--i:${s.i + 2}" data-sign="${s.i}" aria-label="${esc(label(t, s))}">
+          <button class="card${stars[s.key] ? " done" : ""}${t.id === "alphabet" ? " letter" : ""}" style="--i:${s.i + 2}" data-sign="${s.i}" aria-label="${esc(label(t, s))}">
             ${stars[s.key] ? `<span class="got" aria-hidden="true">${icon("star")}</span>` : ""}
-            ${cardPic(s)}
-            <span class="w">${esc(t.id === "numbers" ? word(s) : t.id === "alphabet" ? word(s) : word(s))}</span>
-            ${LANG !== "en" && t.id !== "numbers" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}
+            ${t.id === "alphabet" ? `<span class="glyph">${esc(s.glyph)}</span>` : `${cardPic(s)}
+            <span class="w">${esc(word(s))}</span>
+            ${LANG !== "en" && t.id !== "numbers" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}`}
           </button>`).join("")}</div>
       </div></main>`;
   }
@@ -498,7 +493,6 @@
     document.body.classList.remove("sheet-open");
   }
   function openSheet(t, head, body, dir) {
-    stageOff();
     const reuse = !!overlay;
     if (!reuse) {
       const el = overlay = document.createElement("div");
@@ -559,7 +553,7 @@
     openSheet(t, esc(fill(T.of, { a: i + 1, b: t.signs.length })), `
       <div class="side side-a">${camOn ? `<div id="camslot" class="camslot"></div>` : stageHtml(t, s) + vctl}</div>
       <div class="side side-b">
-      <div class="wordline"><span class="w">${esc(label(t, s))}</span>${LANG !== "en" ? `<span class="sub">${esc(t.id === "alphabet" ? s.word.en : s.word.en)}</span>` : ""}</div>
+      <div class="wordline"><span class="w">${esc(label(t, s))}</span>${LANG !== "en" && t.id !== "alphabet" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}</div>
       <p class="tip">${esc(t.tip[LANG])}</p>
       <div class="actions">
         ${camButton()}
