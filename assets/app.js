@@ -12,19 +12,93 @@
   };
 
   // Page changes: the new page slides in (View Transitions where supported) and its tiles rise in turn.
+  // The very first page is drawn straight away, with no transition, so nothing waits.
   const reduced = () => !!(window.HSHPrefs && window.HSHPrefs.reduced());
   const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+  let booted = false;
   function go(draw) {
-    const run = () => { app.classList.add("enter"); draw(); };
-    if (document.startViewTransition && !reduced() && !document.querySelector(".sheet:not(.closing)")) document.startViewTransition(run);
+    const run = () => { stageOff(); app.classList.add("enter"); draw(); afterDraw(); };
+    if (booted && document.startViewTransition && !reduced() && !document.hidden && !document.querySelector(".sheet:not(.closing)")) document.startViewTransition(run);
     else run();
+    booted = true;
   }
   // Redraw in place (for example after closing a sign), without replaying the entrance.
-  function quiet(draw) { app.classList.remove("enter"); draw(); }
+  function quiet(draw) { stageOff(); app.classList.remove("enter"); draw(); afterDraw(); }
 
-  const logo = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="var(--marigold)"/>
-    <path d="M14 38c4-1 8-4 11-8l6-7c1.5-1.6 4-.4 3.3 1.7L32 30l10-9c1.6-1.4 3.9.6 2.6 2.4L38 32l9-5c1.9-1 3.6 1.4 2 2.8L38 39c-5 4-12 6-18 5z" fill="#FFFFFF"/>
-    <path d="M50 26c-4 1-8 4-11 8l-6 7c-1.5 1.6-4 .4-3.3-1.7L32 34 22 43c-1.6 1.4-3.9-.6-2.6-2.4L26 32l-9 5c-1.9 1-3.6-1.4-2-2.8L26 25c5-4 12-6 18-5z" fill="#252B63"/></svg>`;
+  // The spinning sign wheel on the home page (assets/stage.js). It starts once the page is drawn and the
+  // browser is idle, and it is switched off whenever the page changes or a sign opens, so it never
+  // competes with videos or the camera.
+  function stageOff() { if (window.HSHStage) window.HSHStage.unmount(); }
+  function afterDraw() {
+    const w = document.getElementById("wheel");
+    if (!w || !window.HSHStage) return;
+    const start = () => { if (document.getElementById("wheel") === w && !overlay) window.HSHStage.mount(w); };
+    if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 1200 }); else setTimeout(start, 300);
+  }
+
+  // The logo: two hands meeting on a sun-yellow sticker, a little spark above.
+  // Each part has its own class so the opening animation can move them.
+  const hand = fill => `<g transform="translate(33.5 67) rotate(16)">
+      <path d="M-7.5 0V-18.5M-2.5 0V-25M2.5 0V-27.5M7.5 0V-24.5M8.5 9.5L17 -.5" stroke="#22092F" stroke-width="10.5" stroke-linecap="round" fill="none"/>
+      <rect x="-13" y="-8" width="26" height="28" rx="10.5" fill="#22092F"/>
+      <path d="M-7.5 0V-18.5M-2.5 0V-25M2.5 0V-27.5M7.5 0V-24.5M8.5 9.5L17 -.5" stroke="${fill}" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+      <rect x="-9.6" y="-4.6" width="19.2" height="21.2" rx="7.6" fill="${fill}"/>
+      <ellipse cx="-3.5" cy="3" rx="2.6" ry="5" fill="#fff" opacity=".35"/>
+    </g>`;
+  const mark = cls => `<svg class="mark${cls ? " " + cls : ""}" viewBox="0 0 100 100" aria-hidden="true">
+    <g class="disc"><circle cx="50" cy="53" r="44" fill="#FFC72C" stroke="#22092F" stroke-width="4"/>
+      <circle cx="50" cy="53" r="36" fill="none" stroke="#22092F" stroke-width="2.2" stroke-dasharray=".1 6.2" stroke-linecap="round" opacity=".45"/></g>
+    <g class="hl">${hand("#E0115F")}</g>
+    <g class="hr"><g transform="translate(100 0) scale(-1 1)">${hand("#7A2CF5")}</g></g>
+    <g class="spark"><path d="M50 4.5l3.2 8.3 8.3 3.2-8.3 3.2L50 27.5l-3.2-8.3-8.3-3.2 8.3-3.2z" fill="#fff" stroke="#22092F" stroke-width="2.6" stroke-linejoin="round"/></g>
+  </svg>`;
+
+  // Drawn icons, one stroke weight, so buttons do not depend on emoji.
+  const ICONS = {
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
+    play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+    again: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 4.5V9H9"/>',
+    slow: '<path d="M2.5 16h17"/><path d="M5 16c0-4 3-7.2 6.8-7.2s6.8 3.2 6.8 7.2"/><path d="M18.4 12.6c.9-1.6 2.3-2 3.1-1.8"/><path d="M7 16v2.6M16.4 16v2.6"/><path d="M9.5 9.6l1.6 6.4M14.2 9.6l-1.6 6.4"/>',
+    mirror: '<path d="M12 3v18"/><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+    camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.5-2h6l1.5 2h2A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    star: '<path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.3l-5.8 3.1 1.1-6.4-4.7-4.6 6.5-.9z" fill="currentColor" stroke-width="1.6"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    skip: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>',
+    spark: '<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" stroke="none"/>'
+  };
+  const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+  const prefsBtn = strings => window.HSHPrefs ? window.HSHPrefs.button(strings) : "";
+
+  // ---------- Opening animation ----------
+  // Plays once per visit (not again when moving between pages or languages), over the page that is
+  // already drawn underneath, so it never delays anything. A tap or any key skips it. It is left out
+  // when animations are turned down.
+  function intro() {
+    let seen = false;
+    try { seen = sessionStorage.getItem("hsh-intro") === "1"; sessionStorage.setItem("hsh-intro", "1"); } catch (e) {}
+    if (seen || reduced()) return;
+    const pc = ["#FF3D7F", "#FF8A1F", "#FFC72C", "#22B866", "#12B5CB", "#3E5CFF", "#8A4DFF"];
+    const petals = Array.from({ length: 21 }, (_, k) => `<i style="--a:${Math.round(k * 360 / 21)}deg;--d:${95 + (k % 3) * 34}px;--pc:${pc[k % 7]}"></i>`).join("");
+    let n = 0;
+    const word = "Haath Se Haath".split(" ").map(w => `<b>${Array.from(w).map(c => `<i style="--k:${n++}">${esc(c)}</i>`).join("")}</b>`).join("");
+    const el = document.createElement("div");
+    el.className = "intro"; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `<div class="imark"><div class="petals">${petals}</div>${mark()}</div><div class="iword">${word}</div><div class="isub" lang="hi">हाथ से हाथ</div>`;
+    // The opening closes into the logo in the top bar.
+    const m = document.querySelector(".brand .mark");
+    if (m) { const r = m.getBoundingClientRect(); el.style.setProperty("--ox", Math.round(r.left + r.width / 2) + "px"); el.style.setProperty("--oy", Math.round(r.top + r.height / 2) + "px"); }
+    document.body.appendChild(el);
+    const done = () => { if (el.isConnected) el.remove(); document.removeEventListener("keydown", skip, true); };
+    const skip = () => { if (!el.isConnected) return; el.classList.add("skip"); setTimeout(done, 220); };
+    el.addEventListener("animationend", e => { if (e.target === el && e.animationName === "introOut") done(); });
+    el.addEventListener("pointerdown", skip);
+    document.addEventListener("keydown", skip, true);
+    setTimeout(done, 3200);
+  }
   const gIcon = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 
   // ---------- Language chooser (index page) ----------
@@ -33,16 +107,20 @@
     const colors = { en: "--teal", hi: "--rose", mr: "--violet" };
     const blurbs = { en: "Learn in English", hi: "हिंदी में सीखें", mr: "मराठीत शिका" };
     app.classList.add("enter");
-    app.innerHTML = `<div class="band short gutter"><div class="inner topbar"><span class="brand">${logo}<span><b>Haath Se Haath</b><span>हाथ से हाथ</span></span></span>
-        <div class="tools">${window.HSHPrefs ? window.HSHPrefs.button(window.STRINGS.en) : ""}</div></div></div>
-      <div class="gutter authwrap"><div class="authcard">
-        <h1>Choose your language<br><span style="font-size:.8em">अपनी भाषा चुनें · तुमची भाषा निवडा</span></h1>
+    app.innerHTML = `<header class="band gutter"><div class="inner topbar"><span class="brand">${mark()}<span><b>Haath Se Haath</b><span class="tag">हाथ से हाथ</span></span></span>
+        <div class="tools solo">${prefsBtn(window.STRINGS.en)}</div></div><div class="inner rule" aria-hidden="true"></div></header>
+      <main class="gutter authwrap"><div class="langhero">
+        ${mark("big")}
+        <h1 class="display">Choose your language</h1>
+        <p>अपनी भाषा चुनें · तुमची भाषा निवडा</p>
         <nav class="langgrid">${window.LANGS.map((l, n) => `
-          <a class="langbtn" href="${l.page}" style="--i:${n + 1}${l.code === last ? ";border-color:var(--teal)" : ""}">
-            <span class="lg" style="background:var(${colors[l.code]})">${l.code === "en" ? "A" : l.code === "hi" ? "अ" : "म"}</span>
+          <a class="langbtn" href="${l.page}" style="--i:${n + 1}" lang="${l.code}">
+            <span class="lg" style="background:var(${colors[l.code]})" aria-hidden="true">${l.code === "en" ? "A" : l.code === "hi" ? "अ" : "म"}</span>
             <span><b>${l.label}</b><span>${blurbs[l.code]}</span></span>
+            ${l.code === last ? `<span class="lastmark">${icon("check")}</span>` : ""}
           </a>`).join("")}</nav>
-      </div></div>`;
+      </div></main>`;
+    intro();
     return;
   }
   store.set("hsh-lang", LANG);
@@ -105,18 +183,29 @@
   const starCount = t => t ? t.signs.filter(s => stars[s.key]).length : Object.keys(stars).filter(k => stars[k]).length;
 
   // ---------- Shared pieces ----------
+  const langNav = () => `<nav class="langs" aria-label="${esc(T.language)}">${window.LANGS.map(l => `<a href="${l.page}" lang="${l.code}"${l.code === LANG ? ' aria-current="page"' : ""}>${l.code === "en" ? "EN" : l.code === "hi" ? "हिं" : "म"}</a>`).join("")}</nav>`;
   function topbar() {
     const who = user ? (user.name || user.email) : T.guestName;
     return `<div class="inner topbar">
-      <button class="brand" data-go="home" aria-label="${esc(T.brand)}">${logo}<span><b>${esc(T.brand)}</b><span>${esc(T.tagline)}</span></span></button>
+      <button class="brand" data-go="home" aria-label="${esc(T.brand)}">${mark()}<span><b>${esc(T.brand)}</b><span class="tag">${esc(T.tagline)}</span></span></button>
       <div class="tools">
-        ${window.HSHPrefs ? window.HSHPrefs.button(T) : ""}
-        <nav class="langs" aria-label="${esc(T.language)}">${window.LANGS.map(l => `<a href="${l.page}"${l.code === LANG ? ' aria-current="page"' : ""}>${l.code === "en" ? "EN" : l.code === "hi" ? "हिं" : "म"}</a>`).join("")}</nav>
-        <span class="pill" title="${esc(T.starsTitle)}"><span class="s">★</span>${starCount()}</span>
-        <span class="pill" title="${esc(user ? T.savedCloud : T.savedLocal)}"><span class="avatar">${esc((who || "?").trim().charAt(0).toUpperCase())}</span>${esc(who)}</span>
-        <button class="pill" data-signout>${esc(T.signOut)}</button>
+        ${langNav()}
+        <span class="pill starpill" title="${esc(T.starsTitle)}"><span class="s">${icon("star")}</span>${starCount()}<span class="sr">${esc(T.starsTitle)}</span></span>
+        <div class="acct">
+          <button class="pill avatarbtn" data-acct aria-expanded="false" aria-controls="acctmenu" aria-label="${esc(T.account)}: ${esc(who)}"><span class="avatar" aria-hidden="true">${esc((who || "?").trim().charAt(0).toUpperCase())}</span><span class="who">${esc(who)}</span></button>
+          <div class="acctmenu" id="acctmenu" hidden><b>${esc(who)}</b><span>${esc(user ? T.savedCloud : T.savedLocal)}</span><button class="smallbtn" data-signout>${esc(T.signOut)}</button></div>
+        </div>
+        ${prefsBtn(T)}
       </div>
-    </div>`;
+    </div>
+    <div class="inner rule" aria-hidden="true"></div>`;
+  }
+  function acctMenu(open) {
+    const m = document.getElementById("acctmenu"), b = document.querySelector("[data-acct]");
+    if (!m || !b) return;
+    if (open == null) open = m.hidden;
+    m.hidden = !open; b.setAttribute("aria-expanded", open);
+    if (open) { const s = m.querySelector("button"); if (s) s.focus(); }
   }
   const dots = n => `<span class="dots" aria-hidden="true">${"<i></i>".repeat(n)}</span>`;
   function cardPic(s) {
@@ -128,15 +217,18 @@
   let authView = "signin"; // or "create"
   function signinPage(msg) {
     const create = authView === "create";
-    app.innerHTML = `<div class="band short gutter"><div class="inner topbar">
-        <span class="brand">${logo}<span><b>${esc(T.brand)}</b><span>${esc(T.tagline)}</span></span></span>
-        <div class="tools">${window.HSHPrefs ? window.HSHPrefs.button(T) : ""}
-        <nav class="langs" aria-label="${esc(T.language)}">${window.LANGS.map(l => `<a href="${l.page}"${l.code === LANG ? ' aria-current="page"' : ""}>${l.code === "en" ? "EN" : l.code === "hi" ? "हिं" : "म"}</a>`).join("")}</nav></div>
-      </div></div>
-      <div class="gutter authwrap"><div class="authcard">
+    // While sign-in is switched off, trying the site as a guest is the main button, so nobody gets stuck.
+    const guestFirst = !cloudReady;
+    const guestBtn = lead => `<button class="guestbtn${lead ? " lead" : ""}" data-guest>${esc(T.guest)}</button>
+        <p class="note">${esc(T.guestNote)}</p>`;
+    app.innerHTML = `<header class="band gutter"><div class="inner topbar">
+        <span class="brand">${mark()}<span><b>${esc(T.brand)}</b><span class="tag">${esc(T.tagline)}</span></span></span>
+        <div class="tools">${langNav()}${prefsBtn(T)}</div>
+      </div><div class="inner rule" aria-hidden="true"></div></header>
+      <main class="gutter authwrap"><div class="authcard">
         <h1>${esc(T.signinTitle)}</h1>
         <p class="lede">${esc(T.signinSub)}</p>
-        ${cloudReady ? "" : `<p class="banner">${esc(T.notSetUp)}</p>`}
+        ${guestFirst ? `<p class="banner">${esc(T.notSetUp)}</p>${guestBtn(true)}<div class="divider">${esc(T.or)}</div>` : ""}
         <button class="gbtn" data-google>${gIcon}${esc(T.google)}</button>
         <div class="divider">${esc(T.or)}</div>
         <form class="auth" id="authform" novalidate>
@@ -150,11 +242,9 @@
             ${create ? "" : `<button type="button" class="linkish" data-forgot>${esc(T.forgot)}</button>`}
           </div>
         </form>
-        <div class="divider">${esc(T.or)}</div>
-        <button class="guestbtn" data-guest>${esc(T.guest)}</button>
-        <p class="note">${esc(T.guestNote)}</p>
-        ${T.promise ? `<p class="promise"><span aria-hidden="true">🔒</span>${esc(T.promise)}</p>` : ""}
-      </div></div>`;
+        ${guestFirst ? "" : `<div class="divider">${esc(T.or)}</div>${guestBtn(false)}`}
+        ${T.promise ? `<p class="promise">${icon("lock")}<span>${esc(T.promise)}</span></p>` : ""}
+      </div></main>`;
   }
   function authError(e) {
     const c = (e && e.code) || "";
@@ -201,24 +291,33 @@
   function home() {
     current = null;
     const name = user ? (user.name || "").split(" ")[0] : "";
-    app.innerHTML = `<header class="band gutter">${topbar()}
-        <div class="inner greet"><h1>${esc(name ? fill(T.hello, { name }) : T.helloNoName)}</h1><p>${esc(T.helloSub)}</p></div>
-      </header>
-      <main class="gutter"><div class="inner lift">
-        <nav class="topics" aria-label="${esc(T.topics)}">${TOPICS.map((t, idx) => {
-          const n = starCount(t), total = t.signs.length;
-          return `<button class="topic" style="--c:var(${t.color});--i:${idx + 1}" data-topic="${t.id}">
-            <span class="face"><span aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span></span>
-            <span class="body"><span class="name">${esc(t.name[LANG])}</span>
-              <span class="meter">${esc(fill(T.practised, { a: n, b: total }))} ★<span class="track"><span class="fill" style="width:${Math.round(n / total * 100)}%"></span></span></span>
-            </span>
-          </button>`; }).join("")}</nav>
-        <section class="howto"><h2>${esc(T.parentsTitle)}</h2>
-          <ol class="steps">${T.parentSteps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
-          <p class="note">${esc(T.source)} · ${esc(user ? T.savedCloud : T.savedLocal)}</p>
-          ${T.promise ? `<p class="promise"><span aria-hidden="true">🔒</span>${esc(T.promise)}</p>` : ""}
-        </section>
-      </div></main>`;
+    // The ribbon of words that rolls across the page: the name and the four topics, in this language.
+    const tick = [T.brand, ...TOPICS.map(t => t.name[LANG]), T.tagline].map(w => `<span>${esc(w)}${icon("spark")}</span>`).join("");
+    app.innerHTML = `<header class="band gutter">${topbar()}</header>
+      <main class="gutter">
+        <div class="inner">
+          <section class="hero">
+            <div class="greet"><h1 class="display">${esc(name ? fill(T.hello, { name }) : T.helloNoName)}</h1><p>${esc(T.helloSub)}</p></div>
+            <div class="stagebox"><div class="wheel" id="wheel"></div><p class="stagehint" aria-hidden="true">${esc(T.stageHint)}</p></div>
+          </section>
+          <nav class="topics" aria-label="${esc(T.topics)}">${TOPICS.map((t, idx) => {
+            const n = starCount(t), total = t.signs.length;
+            return `<button class="topic" style="--c:var(${t.color});--i:${idx + 3}" data-topic="${t.id}">
+              <span class="face"><span aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span></span>
+              <span class="body"><span class="name">${esc(t.name[LANG])}</span>
+                <span class="meter">${esc(fill(T.practised, { a: n, b: total }))} ★<span class="track"><span class="fill" style="width:${Math.round(n / total * 100)}%"></span></span></span>
+              </span>
+            </button>`; }).join("")}</nav>
+        </div>
+        <div class="ticker" aria-hidden="true"><div class="track">${tick}${tick}</div></div>
+        <div class="inner">
+          <section class="howto"><h2>${esc(T.parentsTitle)}</h2>
+            <ol class="steps">${T.parentSteps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
+            <p class="note">${esc(T.source)} · ${esc(user ? T.savedCloud : T.savedLocal)}</p>
+            ${T.promise ? `<p class="promise">${icon("lock")}<span>${esc(T.promise)}</span></p>` : ""}
+          </section>
+        </div>
+      </main>`;
   }
 
   // ---------- Topic page ----------
@@ -227,7 +326,7 @@
     const yt = ytParse((window.TOPIC_VIDEOS || {})[t.id]);
     if (!yt) return "";
     return `<details class="lesson" style="--c:var(${t.color})" data-yt="${esc(ytEmbed(yt))}">
-      <summary>▶ ${esc(T.lessonVideo)}</summary><div class="stage lessonstage"></div><p class="note">${esc(T.lessonNote)}</p></details>`;
+      <summary>${icon("play")} ${esc(T.lessonVideo)}</summary><div class="stage lessonstage"></div><p class="note">${esc(T.lessonNote)}</p></details>`;
   }
   document.addEventListener("toggle", e => {
     const d = e.target;
@@ -237,19 +336,16 @@
   }, true);
   function topicPage(t) {
     current = t;
-    app.innerHTML = `<header class="band short gutter">${topbar()}
-        <div class="inner"><div class="topichead">
-          <button class="back" data-go="home">← ${esc(T.topics)}</button>
-        </div>
-        <div class="topichead"><span class="ic" aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span><h1>${esc(t.name[LANG])}</h1>
-          <button class="play" data-play="${t.id}">${esc(T.play)} ▶</button></div>
-        <p class="tipline">${esc(t.tip[LANG])} · ★ ${esc(fill(T.practised, { a: starCount(t), b: t.signs.length }))}</p></div>
-      </header>
-      <main class="gutter" style="padding-top:22px"><div class="inner">
+    app.innerHTML = `<header class="band gutter">${topbar()}</header>
+      <main class="gutter"><div class="inner topicwrap" style="--c:var(${t.color})">
+        <div><button class="back" data-go="home">${icon("back")}${esc(T.topics)}</button></div>
+        <div class="topichead"><span class="tic" aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span><h1 class="display">${esc(t.name[LANG])}</h1></div>
+        <p class="tipline"><span>${esc(t.tip[LANG])}</span><span class="count">${icon("star")}${esc(fill(T.practised, { a: starCount(t), b: t.signs.length }))}</span></p>
+        <div><button class="play" data-play="${t.id}">${icon("play")}${esc(T.play)}</button></div>
         ${lessonHtml(t)}
-        <div class="grid" style="--c:var(${t.color})">${t.signs.map(s => `
+        <div class="grid">${t.signs.map(s => `
           <button class="card${stars[s.key] ? " done" : ""}" style="--i:${s.i + 2}" data-sign="${s.i}" aria-label="${esc(label(t, s))}">
-            ${stars[s.key] ? '<span class="got" aria-hidden="true">★</span>' : ""}
+            ${stars[s.key] ? `<span class="got" aria-hidden="true">${icon("star")}</span>` : ""}
             ${cardPic(s)}
             <span class="w">${esc(t.id === "numbers" ? word(s) : t.id === "alphabet" ? word(s) : word(s))}</span>
             ${LANG !== "en" && t.id !== "numbers" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}
@@ -339,17 +435,17 @@
     const picture = pictureOf(s);
     if (src.kind === "none" && picture) {
       const badge = picture.chart ? T.picChart : picture.by ? (picture.by === "-" ? T.picSigner : fill(T.picSignerName, { name: picture.by })) : T.picDrawn;
-      return `<div class="stage drawn" id="stage">${picture.svg}<span class="picbadge">✎ ${esc(badge)}</span></div>
+      return `<div class="stage drawn" id="stage">${picture.svg}<span class="picbadge">${esc(badge)}</span></div>
         ${picture.text ? `<p class="howto-text">${esc(picture.text)}</p>` : ""}`;
     }
     const ph = `<div class="ph" id="ph">${s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`}
       <b><span class="wave">👋</span> ${esc(T.videoSoon)}</b><small>${esc(T.videoSoonSub)}</small></div>`;
-    const badge = hidden => `<span class="checked" id="checked"${hidden ? " hidden" : ""}>✓ ${esc(T.checkedBadge)}</span>`;
+    const badge = hidden => `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${icon("check")} ${esc(T.checkedBadge)}</span>`;
     if (src.kind === "none") return `<div class="stage" id="stage">${ph}</div>`;
     if (src.kind === "youtube") {
       // Clips from a chosen reference video (not one an ISL signer checked for this site) say so.
       const chosen = /^Chosen/.test((window.VIDEO_CHECKED || {})[s.key] || "");
-      return `<div class="stage" id="stage">${chosen ? `<span class="checked" id="checked">▶ ${esc(T.vidChosen)}</span>` : badge(false)}${clipFrame(src, word(s))}</div>
+      return `<div class="stage" id="stage">${chosen ? `<span class="checked" id="checked">${icon("play")} ${esc(T.vidChosen)}</span>` : badge(false)}${clipFrame(src, word(s))}</div>
         ${picture && picture.text ? `<p class="howto-text">${esc(picture.text)}</p>` : ""}`;
     }
     return `<div class="stage" id="stage">${ph}${badge(true)}<video id="vid" src="${esc(src.url)}" muted loop playsinline autoplay preload="auto" hidden></video></div>`;
@@ -381,9 +477,9 @@
     if (kind === "mirror" && stage) { const on = stage.classList.toggle("mirrored"); btn.setAttribute("aria-pressed", on); }
   }
   const vctl = `<div class="vctl">
-      <button data-vctl="again" disabled>↺ ${esc(T.again)}</button>
-      <button data-vctl="slow" aria-pressed="false" disabled>🐢 ${esc(T.slow)}</button>
-      <button data-vctl="mirror" aria-pressed="false" disabled>🪞 ${esc(T.mirror)}</button>
+      <button data-vctl="again" disabled>${icon("again")}${esc(T.again)}</button>
+      <button data-vctl="slow" aria-pressed="false" disabled>${icon("slow")}${esc(T.slow)}</button>
+      <button data-vctl="mirror" aria-pressed="false" disabled>${icon("mirror")}${esc(T.mirror)}</button>
     </div>`;
 
   // ---------- Sheet (sign + game) ----------
@@ -402,6 +498,7 @@
     document.body.classList.remove("sheet-open");
   }
   function openSheet(t, head, body, dir) {
+    stageOff();
     const reuse = !!overlay;
     if (!reuse) {
       const el = overlay = document.createElement("div");
@@ -412,7 +509,7 @@
     overlay.className = "sheet" + (reuse ? " swap" + (dir === 0 ? " still" : dir < 0 ? " back" : "") : "");
     overlay.style.setProperty("--c", `var(${t.color})`);
     overlay.innerHTML = `<div class="panel"><div class="panelhead"><span class="count">${head}</span>
-      <button class="close" data-close aria-label="${esc(T.close)}">✕</button></div><div class="content">${body}</div></div>`;
+      <button class="close" data-close aria-label="${esc(T.close)}">${icon("close")}</button></div><div class="content">${body}</div></div>`;
     document.body.classList.add("sheet-open");
     wireVideo();
     if (!overlay.querySelector("#camslot") && CAM()) CAM().stop();
@@ -425,9 +522,10 @@
     const b = document.createElement("div");
     b.className = "burst"; b.setAttribute("aria-hidden", "true");
     b.style.left = (r.left + r.width / 2) + "px"; b.style.top = (r.top + r.height / 2) + "px";
-    b.innerHTML = Array.from({ length: 14 }, (_, k) => {
-      const a = k / 14 * Math.PI * 2 + Math.random() * .4, d = 70 + Math.random() * 60;
-      return `<i style="--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;--r:${Math.round(Math.random() * 360 - 180)}deg">★</i>`;
+    const pc = ["#FF3D7F", "#FF8A1F", "#FFC72C", "#22B866", "#12B5CB", "#3E5CFF", "#8A4DFF"];
+    b.innerHTML = Array.from({ length: 18 }, (_, k) => {
+      const a = k / 18 * Math.PI * 2 + Math.random() * .4, d = 80 + Math.random() * 70, st = k % 3 === 0;
+      return `<i${st ? ' class="st"' : ""} style="--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;--r:${Math.round(Math.random() * 540 - 270)}deg;--pc:${pc[k % 7]}">${st ? icon("star") : ""}</i>`;
     }).join("");
     document.body.appendChild(b);
     setTimeout(() => b.remove(), 1000);
@@ -444,7 +542,7 @@
     if (picture) return picture.svg;
     return s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`;
   }
-  const camButton = () => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `✕ ${esc(T.camOff)}<small>${esc(T.camOffSub)}</small>` : `📷 ${esc(T.camTry)}<small>${esc(T.camTrySub)}</small>`}</button>`;
+  const camButton = () => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `<span class="lbl">${icon("close")}${esc(T.camOff)}</span><small>${esc(T.camOffSub)}</small>` : `<span class="lbl">${icon("camera")}${esc(T.camTry)}</span><small>${esc(T.camTrySub)}</small>`}</button>`;
   function startCamera(t, s, showVideo, onSuccess) {
     const slot = overlay && overlay.querySelector("#camslot");
     if (!slot || !CAM()) return;
@@ -465,12 +563,12 @@
       <p class="tip">${esc(t.tip[LANG])}</p>
       <div class="actions">
         ${camButton()}
-        <button class="btn star" data-did="${i}" aria-pressed="${got}">★ ${esc(T.didIt)}<small>${esc(got ? T.starEarned : T.tapStar)}</small></button>
+        <button class="btn star" data-did="${i}" aria-pressed="${got}"><span class="lbl">${icon("star")}${esc(T.didIt)}</span><small>${esc(got ? T.starEarned : T.tapStar)}</small></button>
       </div>
       <p class="cheer${cheer ? " pop" : ""}" aria-live="polite">${cheer ? esc(cheer) : ""}</p>
       <div class="nav">
-        <button data-step="${i - 1}" ${i === 0 ? "disabled" : ""}>← ${esc(T.prev)}</button>
-        <button data-step="${i + 1}" ${i === t.signs.length - 1 ? "disabled" : ""}>${esc(T.next)} →</button>
+        <button data-step="${i - 1}" ${i === 0 ? "disabled" : ""}>${icon("back")}${esc(T.prev)}</button>
+        <button data-step="${i + 1}" ${i === t.signs.length - 1 ? "disabled" : ""}>${esc(T.next)}${icon("next")}</button>
       </div>
       </div>`, dir);
     if (camOn) startCamera(t, s, true, () => {
@@ -495,23 +593,24 @@
     const { t, order, at, score } = game;
     if (at >= order.length) {
       openSheet(t, esc(T.play), `
-        <div style="font-size:calc(96px * var(--fs));line-height:1.1" class="pop">🎉</div>
-        <div class="wordline"><span class="w">${esc(T.wellDone)}</span><span class="sub" style="color:var(--star);font-size:calc(32px * var(--fs))">${"★".repeat(score)}${"☆".repeat(order.length - score)}</span></div>
+        <svg class="trophy" viewBox="0 0 24 24" aria-hidden="true">${ICONS.star.replace('stroke-width="1.6"', 'stroke="#22092F" stroke-width="1.2" stroke-linejoin="round"')}</svg>
+        <div class="wordline"><span class="w">${esc(T.wellDone)}</span></div>
+        <div class="scorestars" role="img" aria-label="${esc(fill(T.gameSummary, { s: score, n: order.length }))}">${Array.from({ length: order.length }, (_, k) => `<span class="${k < score ? "" : "off"}">${icon("star")}</span>`).join("")}</div>
         <p class="tip">${esc(fill(T.gameSummary, { s: score, n: order.length }))}</p>
         <div class="actions"><button class="btn primary" data-play="${t.id}">${esc(T.playAgain)}</button><button class="btn star" data-close>${esc(T.done)}</button></div>`);
       game = null; return;
     }
     const s = t.signs[order[at]];
-    const big = s.glyph ? `<span class="glyph" style="font-size:calc(110px * var(--fs))">${esc(s.glyph)}</span>` : `<span style="font-size:calc(110px * var(--fs));line-height:1.1">${s.pic}</span>`;
+    const big = s.glyph ? `<span class="bigpic glyph">${esc(s.glyph)}</span>` : `<span class="bigpic">${s.pic}</span>`;
     openSheet(t, esc(fill(T.gameAsk, { a: at + 1, b: order.length })), `
       ${camOn ? `<div id="camslot" class="camslot"></div>` : game.reveal ? stageHtml(t, s) + vctl : big}
       <div class="wordline"><span class="w">${esc(label(t, s))}</span></div>
       <div class="actions">
-        <button class="btn star" data-reveal ${game.reveal ? "disabled" : ""}>▶ ${esc(T.showMe)}<small>${esc(T.showMeSub)}</small></button>
-        <button class="btn primary" data-got>★ ${esc(T.gotIt)}<small>${esc(T.gotItSub)}</small></button>
+        <button class="btn star" data-reveal ${game.reveal ? "disabled" : ""}><span class="lbl">${icon("eye")}${esc(T.showMe)}</span><small>${esc(T.showMeSub)}</small></button>
+        <button class="btn primary" data-got><span class="lbl">${icon("star")}${esc(T.gotIt)}</span><small>${esc(T.gotItSub)}</small></button>
       </div>
       <div class="actions" style="grid-template-columns:1fr">${camButton()}</div>
-      <div class="nav"><span></span><button data-skip>${esc(T.skip)} →</button></div>`, game.still ? 0 : 1);
+      <div class="nav"><span></span><button data-skip>${esc(T.skip)}${icon("skip")}</button></div>`, game.still ? 0 : 1);
     game.still = false;
     if (camOn) {
       const g = game;
@@ -529,9 +628,10 @@
   }
 
   document.addEventListener("click", e => {
-    const el = e.target.closest("[data-go],[data-topic],[data-sign],[data-close],[data-did],[data-step],[data-play],[data-got],[data-skip],[data-reveal],[data-vctl],[data-google],[data-guest],[data-authview],[data-forgot],[data-signout],[data-camera]");
+    const el = e.target.closest("[data-acct],[data-go],[data-topic],[data-sign],[data-close],[data-did],[data-step],[data-play],[data-got],[data-skip],[data-reveal],[data-vctl],[data-google],[data-guest],[data-authview],[data-forgot],[data-signout],[data-camera]");
     if (!el) return;
     const d = el.dataset;
+    if ("acct" in d) { acctMenu(); return; }
     if (d.go) { closeSheet(); current = null; go(() => { home(); toTop(); }); }
     else if (d.topic) go(() => { topicPage(TOPICS.find(t => t.id === d.topic)); toTop(); });
     else if ("sign" in d) signSheet(current, +d.sign);
@@ -569,8 +669,34 @@
     }
   });
   document.addEventListener("submit", e => { if (e.target.id === "authform") { e.preventDefault(); emailAuth(); } });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && overlay) dismiss(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    const m = document.getElementById("acctmenu");
+    if (m && !m.hidden) { acctMenu(false); const b = document.querySelector("[data-acct]"); if (b) b.focus(); return; }
+    if (overlay) dismiss();
+  });
+  // Clicking anywhere else closes the account menu.
+  document.addEventListener("click", e => {
+    const m = document.getElementById("acctmenu");
+    if (m && !m.hidden && !e.target.closest(".acct")) acctMenu(false);
+  });
+
+  // Cards lean towards the mouse a little, like a real card in the hand (mouse only, and only with full animations).
+  if (window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let tilted = null;
+    const flat = el => { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); };
+    document.addEventListener("pointermove", e => {
+      const el = reduced() ? null : e.target.closest(".topic, .card");
+      if (tilted && tilted !== el) flat(tilted);
+      tilted = el;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--ry", (((e.clientX - r.left) / r.width - .5) * 12).toFixed(1) + "deg");
+      el.style.setProperty("--rx", ((.5 - (e.clientY - r.top) / r.height) * 12).toFixed(1) + "deg");
+    }, { passive: true });
+  }
 
   route();
+  intro();
   if (cloudReady) initFirebase().catch(e => { console.warn("Firebase did not load", e); });
 })();

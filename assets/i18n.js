@@ -587,3 +587,20 @@ Object.assign(window.STRINGS.hi, {
 Object.assign(window.STRINGS.mr, {
   promise: "प्रत्येक कुटुंबासाठी मोफत. तुमच्या कॅमेऱ्याचा व्हिडिओ कधीही तुमच्या फोन किंवा कॉम्प्युटरच्या बाहेर जात नाही."
 });
+
+// Redesign (Dec 2026): the spinning sign wheel on the home page, the account menu, and the new colour names.
+Object.assign(window.STRINGS.en, {
+  stageHint: "Drag to spin · tap to make it dance",
+  account: "Your account",
+  prefAccent_indigo: "Pink-purple"
+});
+Object.assign(window.STRINGS.hi, {
+  stageHint: "घुमाने के लिए खींचें · नचाने के लिए छुएँ",
+  account: "आपका खाता",
+  prefAccent_indigo: "गुलाबी-बैंगनी"
+});
+Object.assign(window.STRINGS.mr, {
+  stageHint: "फिरवण्यासाठी ओढा · नाचवण्यासाठी स्पर्श करा",
+  account: "तुमचे खाते",
+  prefAccent_indigo: "गुलाबी-जांभळा"
+});
