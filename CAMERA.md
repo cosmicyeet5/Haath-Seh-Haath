@@ -62,6 +62,48 @@ The signer's own samples set how much difference is allowed. The attempt is also
 child signing with their left hand still matches. If the attempt is closer to a *different* taught sign in the
 same topic, the site says so: *That looks like "father".*
 
+## What changed on 15 Dec 2026: exact corrections, still letters, dim light
+
+**Exact corrections.** After a try, the site no longer says "Check your hand shape" or "Make the movement a bit
+bigger". It lines the try up with the closest signer sample and compares each part of the hand, then says the one
+change that matters most, in plain words a child can follow:
+
+* fingers: *"Straighten your middle finger."*, *"Bend your fingers a little more, in a soft curve, like holding a ball."*,
+  *"Fold your thumb, ring finger and little finger down."*, *"Spread your fingers apart."*
+* palm: *"Turn your hand over…"*, *"Turn your hand sideways, so the camera sees its edge, like a karate chop."*
+* pointing: *"Point your fingers up, to the sky."*
+* place (signs at the face or body): *"Move your hand up, to your chin."* A dashed circle on the camera picture shows where.
+* movement (moving signs only): *"Move your hand down, as big as in the video."*, or *"Hold your hand still."*
+* two-hand signs say which hand: *"Left hand: …"*
+
+The finger to change glows pink on the learner's own hand for a few seconds. Under the camera, **What the camera
+checks** lists each part (hands, fingers, palm, pointing, place, movement) with ✓ or the change to make.
+Number signs name fingers too: *"I can see 5 fingers. Show 2. Fold your thumb, ring finger and little finger down."*
+
+**Still letters were being told to move.** The dictionary clips include the hand coming into the shot, so the samples
+for still letters (C, B, D, …) recorded a lot of movement, and a learner holding C perfectly still was told
+*"Make the movement a bit bigger"* and rejected. Checked on all 17 still letters: 16 were rejected that way before,
+none now. Letters and numbers are now marked `move: "still"` in `assets/sign-checks.js`, and movement is not compared
+for them. Movement is also measured more carefully (tracking slips and the other hand resting don't count as movement),
+and the place on the body is not compared for the alphabet clips (they are close-ups, so the body is mostly unknown).
+Each sign's limit was re-set for the new comparison: held-out signer samples are accepted 100 of 106 times (same as before),
+and 0 of 476 tries with a *different* sign's sample were accepted. A single finger that is clearly wrong now counts
+on its own, so a C with one straight finger is caught.
+
+**Dim light and busy rooms.**
+* A few times a second the site measures the light. In a dim room, the tracker also gets a brightened copy of each frame
+  (the learner still sees the normal picture), and the result with more hands found is used. On a very dark test clip
+  this found 1.65 hands per frame instead of 1.
+* *"It's too dark for the camera. Turn on a light in front of you."* and *"There is a bright light behind you…"* replace
+  the general "good light helps" when the room is the problem.
+* With more than one person in view, the learner is the closest (biggest) person. Hands far from their shoulders, or
+  the wrong size for them (someone walking behind, a pattern on the wall), are ignored.
+* Hand points are smoothed, so they shake less in low light.
+
+**Faster start.** The hand tracker starts loading quietly when a sign page opens (not on "save data" or 2G connections),
+so "Try with camera" opens faster. For still signs the corner of the camera shows the picture that ships with the
+site (the alphabet chart, the drawn numbers) instead of the YouTube player, so it loads at once and is clear at that size.
+
 ## ISL dictionary videos and step-by-step text
 
 Each sign page follows the ISL dictionary channel (RKMVU-CBE). 50 signs play the matching clip from its videos

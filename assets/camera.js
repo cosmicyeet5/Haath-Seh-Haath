@@ -94,34 +94,47 @@
   const frameFeatures = (fr, flip) => fr.hands.map(h => handFeatures(h, fr.body, flip));
 
   // ---------- Comparing an attempt with signer samples ----------
-  function handCost(a, b) {
-    let sh = 0, or = 0, lo = 0;
+  // opt: { still: the sign is held still (movement is not compared), place: the samples know where the
+  // hands are against the body (the alphabet clips are close-ups, so their places are left out) }.
+  function handCost(a, b, opt) {
+    let sh = 0, or = 0, lo = 0, worst = 0;
     for (let i = 0; i < 14; i++) sh += Math.abs(a[i] - b[i]);
+    // One finger clearly wrong (say the middle finger straight in a C) counts, even if the rest are right.
+    for (let f = 0; f < 5; f++) worst = Math.max(worst, Math.abs(a[2 * f] - b[2 * f]) + Math.abs(a[2 * f + 1] - b[2 * f + 1]));
     for (let i = 14; i < 19; i++) or += Math.abs(a[i] - b[i]);
-    if (a[19] != null && b[19] != null) lo = Math.hypot(a[19] - b[19], a[20] - b[20]);
-    return { sh: sh / 14, or: or / 5, lo, cnt: 0 };
+    // Likewise a hand clearly turned the wrong way, or pointing the wrong way.
+    const turned = Math.hypot(a[14] - b[14], a[15] - b[15], a[16] - b[16]), pointed = Math.hypot(a[17] - b[17], a[18] - b[18]);
+    or += 1.5 * Math.max(0, turned - 0.7) + 1.5 * Math.max(0, pointed - 0.6);
+    if ((!opt || opt.place) && a[19] != null && b[19] != null) lo = Math.hypot(a[19] - b[19], a[20] - b[20]);
+    return { sh: sh / 14 + 0.5 * Math.max(0, worst - 0.15), or: or / 5, lo, cnt: 0 };
   }
   const W8 = { sh: 3, or: 1, lo: 0.5, cnt: 0.8 };
   const total = c => W8.sh * c.sh + W8.or * c.or + W8.lo * Math.min(c.lo, 2) + W8.cnt * c.cnt;
-  function frameCost(A, B) {
-    if (!A.length && !B.length) return { sh: 0, or: 0, lo: 0, cnt: 0 };
-    if (!A.length || !B.length) return { sh: 0.3, or: 0.5, lo: 1, cnt: 1 };
-    const opts = [];
+  // Best way to pair the hands of two frames: returns the cost and the pairs [attempt hand, sample hand].
+  function matchHands(A, B, opt) {
+    if (!A.length && !B.length) return { c: { sh: 0, or: 0, lo: 0, cnt: 0 }, pairs: [] };
+    if (!A.length || !B.length) return { c: { sh: 0.3, or: 0.5, lo: 1, cnt: 1 }, pairs: [] };
+    let best = null;
     if (A.length === 2 && B.length === 2) {
       for (const [i, j] of [[0, 1], [1, 0]]) {
-        const c1 = handCost(A[0], B[i]), c2 = handCost(A[1], B[j]);
-        opts.push({ sh: (c1.sh + c2.sh) / 2, or: (c1.or + c2.or) / 2, lo: (c1.lo + c2.lo) / 2, cnt: 0 });
+        const c1 = handCost(A[0], B[i], opt), c2 = handCost(A[1], B[j], opt);
+        const c = { sh: (c1.sh + c2.sh) / 2, or: (c1.or + c2.or) / 2, lo: (c1.lo + c2.lo) / 2, cnt: 0 };
+        if (!best || total(c) < total(best.c)) best = { c, pairs: [[0, i], [1, j]] };
       }
     } else {
-      for (const a of A) for (const b of B) { const c = handCost(a, b); c.cnt = A.length === B.length ? 0 : 1; opts.push(c); }
+      for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) {
+        const c = handCost(A[i], B[j], opt); c.cnt = A.length === B.length ? 0 : 1;
+        if (!best || total(c) < total(best.c)) best = { c, pairs: [[i, j]] };
+      }
     }
-    return opts.reduce((best, c) => total(c) < total(best) ? c : best);
+    return best;
   }
+  const frameCost = (A, B, opt) => matchHands(A, B, opt).c;
   // Dynamic time warping, so a slower or faster signer still lines up with the sample.
-  function seqCost(A, B) {
+  function seqCost(A, B, opt) {
     const n = A.length, m = B.length, band = 3, INF = 1e9;
     const C = [], D = [];
-    for (let i = 0; i < n; i++) { C.push([]); D.push(new Array(m).fill(INF)); for (let j = 0; j < m; j++) C[i].push(Math.abs(i - j) <= band ? frameCost(A[i], B[j]) : null); }
+    for (let i = 0; i < n; i++) { C.push([]); D.push(new Array(m).fill(INF)); for (let j = 0; j < m; j++) C[i].push(Math.abs(i - j) <= band ? frameCost(A[i], B[j], opt) : null); }
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       if (!C[i][j]) continue;
       const here = total(C[i][j]);
@@ -129,9 +142,9 @@
       D[i][j] = here + prev;
     }
     // Walk back along the best path to split the cost into parts (shape, facing, place, hands).
-    let i = n - 1, j = m - 1, steps = 0; const sum = { sh: 0, or: 0, lo: 0, cnt: 0 };
+    let i = n - 1, j = m - 1, steps = 0; const sum = { sh: 0, or: 0, lo: 0, cnt: 0 }, path = [];
     while (true) {
-      const c = C[i][j]; steps++; for (const k in sum) sum[k] += c[k];
+      const c = C[i][j]; steps++; path.push([i, j]); for (const k in sum) sum[k] += c[k];
       if (i === 0 && j === 0) break;
       const cands = [];
       if (i > 0 && j > 0) cands.push([D[i - 1][j - 1], i - 1, j - 1]);
@@ -140,106 +153,246 @@
       cands.sort((a, b) => a[0] - b[0]); i = cands[0][1]; j = cands[0][2];
     }
     for (const k in sum) sum[k] /= steps;
+    sum.path = path.reverse();
     return sum;
   }
-  // How far the hands travel, in shoulder widths.
+  // How far the hands travel, in shoulder widths. A hand is followed from frame to frame, and a jump
+  // bigger than half a shoulder width in one step is a tracking slip (or a second hand), not movement.
   function motionOf(seq) {
     let m = 0;
     for (let i = 1; i < seq.length; i++) {
       const a = seq[i - 1], b = seq[i];
+      if (a.length !== b.length) continue;
       let step = 0;
       for (const hb of b) {
         if (hb[19] == null) continue;
         let near = Infinity;
         for (const ha of a) if (ha[19] != null) near = Math.min(near, Math.hypot(hb[19] - ha[19], hb[20] - ha[20]));
-        if (near < Infinity) step = Math.max(step, near);
+        if (near < 0.5) step = Math.max(step, near);
       }
       m += step;
     }
     return m;
   }
   const motionCost = (ma, mt) => 0.35 * Math.abs(Math.log((ma + 0.2) / (mt + 0.2)));
-  function sampleDistance(seqA, motionA, sample) {
-    const c = seqCost(seqA, sample.f);
-    c.mo = motionCost(motionA, sample.m);
+  function sampleDistance(seqA, motionA, sample, opt) {
+    const c = seqCost(seqA, sample.f, opt);
+    c.mo = opt && opt.still ? 0 : motionCost(motionA, sample.mm != null ? sample.mm : sample.m);
     c.total = total(c) + c.mo;
     return c;
   }
 
+  // How a sign's samples are compared. Signs held still (most letters and numbers) don't compare movement:
+  // the dictionary clips include the hand coming into the shot, which made a still letter look like it
+  // needed "a bigger movement". The alphabet clips are close-ups, so the body (and so the place) is mostly unknown.
+  const optsCache = new WeakMap();
+  function signOpts(key, tpl) {
+    if (optsCache.has(tpl)) return optsCache.get(tpl);
+    const chk = (window.SIGN_CHECKS || {})[key] || {};
+    let known = 0, all = 0;
+    for (const s of tpl.samples) for (const fr of s.f) for (const h of fr) { all++; if (h[19] != null) known++; }
+    const still = chk.move === "still";
+    const opt = { still, place: !still && all > 0 && known / all > 0.6 };
+    // Clean the samples once: for one-hand signs, the signer's other hand resting low in the shot is dropped,
+    // and movement is measured again the same careful way as for the learner.
+    for (const s of tpl.samples) {
+      if (tpl.hands === 1) s.f = s.f.map(fr => fr.length === 2 && fr[0][20] != null && fr[1][20] != null ? [fr[0][20] <= fr[1][20] ? fr[0] : fr[1]] : fr);
+      s.mm = round(motionOf(s.f));
+    }
+    optsCache.set(tpl, opt);
+    return opt;
+  }
+
   // Keep the part of a recording where a hand is up (above the waist), then squeeze it to N frames.
+  // A hand resting low while the other one signs is left out. sides[i][k] says which of the learner's hands
+  // hand k of frame i is ("R" or "L"; the camera picture is not mirrored, so the right hand is on the left).
   function prepare(frames, flip) {
-    const up = fr => fr.hands.some(h => {
-      if (!fr.body) return true;
-      const c = h.img[9];
-      return (c[1] - fr.body.m[1]) / fr.body.sw < 1.9;
-    });
+    const low = (fr, h) => fr.body && (h.img[9][1] - fr.body.m[1]) / fr.body.sw >= 1.9;
+    const up = fr => fr.hands.some(h => !low(fr, h));
     let a = 0, b = frames.length - 1;
     while (a <= b && !up(frames[a])) a++;
     while (b >= a && !up(frames[b])) b--;
     if (a > b) return null;
-    const seg = frames.slice(a, b + 1);
-    const seq = [];
-    for (let i = 0; i < N; i++) seq.push(frameFeatures(seg[Math.round(i * (seg.length - 1) / (N - 1))], flip));
+    const seg = frames.slice(a, b + 1).map(fr => {
+      const hands = fr.hands.length > 1 ? fr.hands.filter(h => !low(fr, h)) : fr.hands;
+      return Object.assign({}, fr, { hands: hands.length ? hands : fr.hands });
+    });
+    const seq = [], sides = [];
+    for (let i = 0; i < N; i++) {
+      const fr = seg[Math.round(i * (seg.length - 1) / (N - 1))];
+      seq.push(frameFeatures(fr, flip));
+      sides.push(fr.hands.map((h, k) => {
+        const x = h.img[9][0];
+        if (fr.hands.length === 2) return x <= fr.hands[1 - k].img[9][0] ? "R" : "L";
+        return fr.body ? (x <= fr.body.m[0] ? "R" : "L") : "R";
+      }));
+    }
     const withBody = seg.filter(fr => fr.body).length / seg.length;
-    return { seq, seg, motion: motionOf(seq), dur: seg[seg.length - 1].t - seg[0].t, withBody };
+    return { seq, seg, sides, motion: motionOf(seq), dur: seg[seg.length - 1].t - seg[0].t, withBody };
   }
 
   // Signer samples -> template with an acceptance limit learned from how much the samples vary.
   const FLOOR = 0.42;
-  function buildTemplate(samples, by) {
+  function buildTemplate(samples, by, key) {
+    const tpl = { samples, hands: Math.round(samples.reduce((a, s) => a + s.f.reduce((b, fr) => b + fr.length, 0) / s.f.length, 0) / samples.length) };
+    const opt = signOpts(key || "", tpl);
+    optsCache.delete(tpl);
     let worst = 0;
     for (let i = 0; i < samples.length; i++) for (let j = i + 1; j < samples.length; j++) {
-      const d = sampleDistance(samples[i].f, samples[i].m, samples[j]).total;
+      const d = sampleDistance(samples[i].f, samples[i].mm, samples[j], opt).total;
       worst = Math.max(worst, d);
     }
-    const hands = Math.round(samples.reduce((a, s) => a + s.f.reduce((b, fr) => b + fr.length, 0) / s.f.length, 0) / samples.length);
     return {
-      by: by || "", at: new Date().toISOString().slice(0, 10), hands,
+      by: by || "", at: new Date().toISOString().slice(0, 10), hands: tpl.hands,
       limit: round(Math.max(FLOOR, worst * 1.4 + 0.12)), samples
     };
   }
 
   function judgeTemplate(key, att, all, topicKeys) {
     const tpl = all[key];
-    const best = side => {
+    const best = (k, t) => {
+      const opt = signOpts(k, t);
       let b = null;
       for (const flip of [false, true]) {
-        const a = side[flip ? 1 : 0];
-        for (const s of side.tpl.samples) { const c = sampleDistance(a.seq, a.motion, s); if (!b || c.total < b.total) { b = c; b.sample = s; b.flip = flip; } }
+        const a = att[flip ? 1 : 0];
+        for (const s of t.samples) { const c = sampleDistance(a.seq, a.motion, s, opt); if (!b || c.total < b.total) { b = c; b.sample = s; b.flip = flip; b.opt = opt; } }
       }
       return b;
     };
-    const mine = best({ 0: att[0], 1: att[1], tpl });
+    const mine = best(key, tpl);
     const ratio = mine.total / tpl.limit;
     // Does it look more like another sign that has samples?
     let other = null;
     for (const k of topicKeys) {
       if (k === key || !all[k]) continue;
-      const o = best({ 0: att[0], 1: att[1], tpl: all[k] });
+      const o = best(k, all[k]);
       const r = o.total / all[k].limit;
       if (r < 1 && r < ratio * 0.8 && (!other || r < other.r)) other = { key: k, r };
     }
     const ok = ratio <= 1 && !other;
-    return { ok, ratio, other: other && other.key, hint: ok ? null : templateHint(mine, att[mine.flip ? 1 : 0], tpl) };
+    const fixes = diagnose(mine, att[0], att[mine.flip ? 1 : 0], tpl, mine.opt);
+    return { ok, ratio, other: other && other.key, fixes, hint: ok ? null : (fixes[0] ? fixes[0].text : T().camShape) };
   }
-  function templateHint(c, a, tpl) {
+
+  // ---------- Saying exactly what to change ----------
+  // The attempt and the closest sample are lined up frame by frame (the same path the comparison used),
+  // then each part of the hand is compared: every finger's bend, the spread, which way the palm faces,
+  // where the fingers point, where the hand is and how it moves. Each difference becomes one plain
+  // instruction ("Straighten your middle finger."), with a size: 1 or more means it matters.
+  // Returns the fixes, biggest first: { part, sev, text, side, fingers, target }.
+  const BEND_TH = 0.2, SPREAD_TH = 0.07;
+  function diagnose(c, raw, a, tpl, opt) {
     const L = T();
+    const sample = c.sample, fixes = [];
     const handsNow = Math.round(a.seq.reduce((s, fr) => s + fr.length, 0) / a.seq.length);
-    if (handsNow !== tpl.hands && c.cnt > 0.3) return tpl.hands === 2 ? L.camUseTwo : L.camUseOne;
-    if (a.withBody < 0.5) return L.camStepBack;
-    const tm = c.sample.m;
-    if (tm > 0.6 && a.motion < tm * 0.45) return L.camMoveMore;
-    if (tm < 0.4 && a.motion > tm + 0.8) return L.camKeepStill;
-    const parts = [["sh", W8.sh * c.sh], ["or", W8.or * c.or], ["lo", W8.lo * c.lo]].sort((x, y) => y[1] - x[1]);
-    if (parts[0][0] === "lo") {
-      const ys = s => { let v = 0, n = 0; for (const fr of s) for (const h of fr) if (h[20] != null) { v += h[20]; n++; } return n ? v / n : 0; };
-      const dy = ys(a.seq) - ys(c.sample.f);
-      if (dy > 0.25) return L.camHigher;
-      if (dy < -0.25) return L.camLower;
-      return L.camPlace;
+    if (handsNow !== tpl.hands && c.cnt > 0.3) {
+      fixes.push({ part: "hands", sev: 9, text: tpl.hands === 2 ? L.camUseTwo : L.camUseOne });
+      return fixes;
     }
-    if (parts[0][0] === "or") return L.camTurn;
-    return L.camShape;
+    if (opt.place && a.withBody < 0.3) fixes.push({ part: "place", sev: 1.5, text: L.camStepBack });
+    // Add up the differences for each of the learner's hands along the lined-up path.
+    const acc = {};
+    for (const [i, j] of c.path) {
+      const A = a.seq[i], B = sample.f[j];
+      const m = matchHands(A, B, opt);
+      for (const [ai, bi] of m.pairs) {
+        const side = (raw.sides[i] || [])[ai] || "R";
+        const s = acc[side] || (acc[side] = { n: 0, bend: [0, 0, 0, 0, 0], tbend: [0, 0, 0, 0, 0], spread: 0, na: [0, 0, 0], nb: [0, 0, 0], da: [0, 0], db: [0, 0], pn: 0, pa: [0, 0], pb: [0, 0] });
+        const x = A[ai], y = B[bi];
+        s.n++;
+        for (let f = 0; f < 5; f++) { s.bend[f] += (x[2 * f] + x[2 * f + 1]) - (y[2 * f] + y[2 * f + 1]); s.tbend[f] += y[2 * f] + y[2 * f + 1]; }
+        s.spread += (x[10] + x[11] + x[12] + x[13] - y[10] - y[11] - y[12] - y[13]) / 4;
+        for (let k = 0; k < 3; k++) { s.na[k] += x[14 + k]; s.nb[k] += y[14 + k]; }
+        for (let k = 0; k < 2; k++) { s.da[k] += x[17 + k]; s.db[k] += y[17 + k]; }
+        if (x[19] != null && y[19] != null) { s.pn++; s.pa[0] += x[19]; s.pa[1] += x[20]; s.pb[0] += y[19]; s.pb[1] += y[20]; }
+      }
+    }
+    const two = tpl.hands === 2;
+    let weak = null;
+    for (const side in acc) {
+      const s = acc[side];
+      if (s.n < 3) continue;
+      const pre = two ? (side === "R" ? L.camRightHand : L.camLeftHand) : "";
+      const add = (part, sev, text, extra) => fixes.push(Object.assign({ part, sev, text: pre + text, side }, extra || {}));
+      // Fingers: group the fingers that need the same change.
+      const groups = {};
+      for (let f = 0; f < 5; f++) {
+        const d = s.bend[f] / s.n, want = s.tbend[f] / s.n;
+        const th = f === 0 ? BEND_TH * 1.4 : BEND_TH;
+        // Remember the biggest finger difference, to name it if nothing else stands out.
+        if (!weak || Math.abs(d) / th > weak.sev) weak = { sev: Math.abs(d) / th, f, d, want, side, pre };
+        if (Math.abs(d) < th * 0.6) continue;
+        // want: about 0 = straight, 0.3-0.75 = curved, more = folded.
+        const kind = d > 0 ? (want < 0.3 ? "Straighten" : "Loosen") : (want > 0.75 ? "Fold" : "Curve");
+        (groups[kind] = groups[kind] || { f: [], sev: 0 }).f.push(f);
+        groups[kind].sev = Math.max(groups[kind].sev, Math.abs(d) / th);
+      }
+      for (const kind in groups) {
+        const g = groups[kind];
+        const names = g.f.length >= 4 && g.f.every(f => f > 0) || g.f.length === 5 ? L.camFingersAll : listOf(g.f.map(f => L.camFingerList[f]));
+        add("fingers", g.sev * 1.2, fill(L["camFix" + kind], { f: names }), { fingers: g.f });
+      }
+      const sp = s.spread / s.n;
+      if (Math.abs(sp) > SPREAD_TH * 0.6) add("fingers", Math.abs(sp) / SPREAD_TH * 0.8, sp > 0 ? L.camFixTogether : L.camFixSpread, { fingers: [1, 2, 3, 4] });
+      // Palm facing.
+      const na = unit(s.na), nb = unit(s.nb), turn = Math.acos(Math.max(-1, Math.min(1, dot(na, nb)))) * 180 / Math.PI;
+      if (turn > 30) {
+        const ax = [Math.abs(nb[0]), Math.abs(nb[1]), Math.abs(nb[2])], big = ax.indexOf(Math.max(...ax));
+        const text = dot(na, nb) < -0.3 ? L.camFixFlip : big === 2 ? L.camFixFaceCam : big === 0 ? L.camFixSideways : L.camFixFlat;
+        add("palm", turn / 55, text);
+      }
+      // Where the fingers point (in the picture: y is down).
+      const da = [s.da[0] / s.n, s.da[1] / s.n], db = [s.db[0] / s.n, s.db[1] / s.n];
+      const la = Math.hypot(...da) || 1, lb = Math.hypot(...db) || 1;
+      const off = Math.acos(Math.max(-1, Math.min(1, (da[0] * db[0] + da[1] * db[1]) / (la * lb)))) * 180 / Math.PI;
+      if (off > 25 && lb > 0.4) {
+        const ux = Math.abs(db[0]) / lb, uy = db[1] / lb;
+        const text = uy < -0.8 ? L.camFixPointUp : uy > 0.8 ? L.camFixPointDown : ux > 0.85 ? L.camFixPointSide : uy < 0 ? L.camFixPointUpSide : L.camFixPointDownSide;
+        add("point", off / 40, text);
+      }
+      // Where the hand is, against the body.
+      if (opt.place && s.pn >= 3) {
+        const pa = [s.pa[0] / s.pn, s.pa[1] / s.pn], pb = [s.pb[0] / s.pn, s.pb[1] / s.pn];
+        const dy = pa[1] - pb[1], dx = Math.abs(pa[0]) - Math.abs(pb[0]);
+        const target = { x: pb[0], y: pb[1], flip: c.flip };
+        if (Math.abs(dy) > 0.18) add("place", Math.abs(dy) / 0.3, fill(dy > 0 ? L.camFixUpTo : L.camFixDownTo, { p: L.camPlaces[placeName(pb[1])] }), { target });
+        if (Math.abs(dx) > 0.25) add("place", Math.abs(dx) / 0.4, dx > 0 ? L.camFixInward : L.camFixOutward, { target });
+      }
+    }
+    // Movement, for signs that move.
+    const tm = sample.mm != null ? sample.mm : sample.m;
+    if (opt.still) {
+      if (a.motion > 1.2) fixes.push({ part: "move", sev: a.motion / 1.2, text: L.camFixStill });
+    } else if (tm > 0.5 && a.motion < tm * 0.5) {
+      fixes.push({ part: "move", sev: 1 + (tm * 0.5 - a.motion) / (tm * 0.5), text: fill(L.camFixMoveDir, { d: L.camDirs[moveKind(sample.f)] }) });
+    } else if (a.motion > tm * 2.2 + 0.8) {
+      fixes.push({ part: "move", sev: a.motion / (tm * 2.2 + 0.8), text: L.camFixSmaller });
+    }
+    // Never fall back to a vague "check your hand shape": name the finger that differs most.
+    if (!fixes.length && weak) {
+      const kind = weak.d > 0 ? (weak.want < 0.3 ? "Straighten" : "Loosen") : (weak.want > 0.75 ? "Fold" : "Curve");
+      fixes.push({ part: "fingers", sev: 1, side: weak.side, fingers: [weak.f], text: weak.pre + fill(L["camFix" + kind], { f: L.camFingerList[weak.f] }) });
+    }
+    fixes.sort((x, y) => y.sev - x.sev);
+    return fixes;
+  }
+  const listOf = items => items.length < 2 ? items.join("") : items.slice(0, -1).join(", ") + T().camListAnd + items[items.length - 1];
+  // Height on the body, in shoulder widths from the middle of the shoulders (negative is higher).
+  function placeName(y) {
+    return y < -0.95 ? 0 : y < -0.65 ? 1 : y < -0.35 ? 2 : y < 0.15 ? 3 : y < 0.85 ? 4 : 5;
+  }
+  // How the hand moves in a sample: 0 up, 1 down, 2 to the side, 3 back and forth, 4 in a circle.
+  function moveKind(f) {
+    const pts = [];
+    for (const fr of f) { const h = fr.find(x => x[19] != null); if (h) pts.push([h[19], h[20]]); }
+    if (pts.length < 3) return 2;
+    let path = 0; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (d < 0.5) path += d; }
+    const net = [pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]];
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const wx = Math.max(...xs) - Math.min(...xs), wy = Math.max(...ys) - Math.min(...ys);
+    if (path > Math.hypot(...net) * 2.2) return wx > 0.15 && wy > 0.15 && Math.min(wx, wy) / Math.max(wx, wy) > 0.5 ? 4 : 3;
+    if (Math.abs(net[1]) >= Math.abs(net[0])) return net[1] < 0 ? 0 : 1;
+    return 2;
   }
 
   // ---------- Built-in rules (checked live, frame by frame) ----------
@@ -266,11 +419,24 @@
       const sets = COUNT_SETS[chk.n];
       const states = fr.hands.map(fingerStates);
       if (states.some(st => sets.some(set => fits(st, set)))) return { ok: true };
+      // Say which fingers to put up or fold down, and ring them on the picture.
+      // Compare with the closest allowed shape; a thumb we're not sure about isn't mentioned.
       const st = states[0];
+      let best = null;
+      for (const set of sets) {
+        const up = [], down = [];
+        set.forEach((want, i) => { if (st[i] === 0.5) return; if (want === 1 && st[i] !== 1) up.push(i); if (want === 0 && st[i] === 1) down.push(i); });
+        if (!best || up.length + down.length < best.up.length + best.down.length) best = { up, down };
+      }
       const seen = st.filter(v => v === 1).length;
-      if (chk.n > 5) return { ok: false, hint: L["camShape" + chk.n] };
-      if (seen !== chk.n) return { ok: false, hint: fill(seen === 1 ? L.camSeeOne : L.camSeeN, { a: seen, b: chk.n }) };
-      return { ok: false, hint: L.camWhichFingers };
+      const h = fr.hands[0], marks = best.up.concat(best.down).map(i => h.raw[TIPS[i]]);
+      const parts = [];
+      if (best.up.length) parts.push(fill(L.camFixPutUp, { f: listOf(best.up.map(i => L.camFingerList[i])) }));
+      if (best.down.length) parts.push(fill(L.camFixFold, { f: listOf(best.down.map(i => L.camFingerList[i])) }));
+      if (!parts.length) return { ok: false, hint: chk.n > 5 ? L["camShape" + chk.n] : L.camWhichFingers };
+      // Counting still helps young children: "I can see 3 fingers. Show 2." comes first when the count is off.
+      const count = chk.n <= 5 && seen !== chk.n ? fill(seen === 1 ? L.camSeeOne : L.camSeeN, { a: seen, b: chk.n }) + " " : "";
+      return { ok: false, hint: count + parts.join(" "), marks };
     },
     thumbsup(fr) {
       const L = T();
@@ -371,23 +537,31 @@
         catch (e) { return await Kind.createFromOptions(files, Object.assign({}, opts, { baseOptions: Object.assign({}, opts.baseOptions, { delegate: "CPU" }) })); }
       };
       const hands = await make(vision.HandLandmarker, {
-        baseOptions: { modelAssetPath: VENDOR + "hand_landmarker.task" }, runningMode: "VIDEO", numHands: 2,
+        baseOptions: { modelAssetPath: VENDOR + "hand_landmarker.task" }, runningMode: "VIDEO", numHands: 4,
         minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4
       });
       let pose = null;
       try {
         pose = await make(vision.PoseLandmarker, {
-          baseOptions: { modelAssetPath: VENDOR + "pose_landmarker_lite.task" }, runningMode: "VIDEO", numPoses: 1
+          baseOptions: { modelAssetPath: VENDOR + "pose_landmarker_lite.task" }, runningMode: "VIDEO", numPoses: 2
         });
       } catch (e) { console.warn("Body tracking did not load; checking hands only", e); }
-      return { hands, pose };
+      // A second hand tracker for brightened frames, made only when the room is dim (see detect).
+      const handsOpts = {
+        baseOptions: { modelAssetPath: VENDOR + "hand_landmarker.task" }, runningMode: "VIDEO", numHands: 4,
+        minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4
+      };
+      let bright = null;
+      const brightHands = () => { if (!bright) { bright = make(vision.HandLandmarker, handsOpts).then(h => (out.bright = h)).catch(() => null); } return out.bright || null; };
+      const out = { hands, pose, brightHands };
+      return out;
     })();
     models.catch(() => { models = null; });
     return models;
   }
 
   // ---------- Camera, loop and panel ----------
-  let stream = null, ui = null, loopId = 0, lastTs = 0, lastPose = null, lastPoseAt = 0, frameNo = 0;
+  let stream = null, ui = null, loopId = 0, lastTs = 0, lastPose = null, lastPoseAt = 0, lastPoseRun = 0, frameNo = 0;
   const S = { frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: 0, startAt: 0 };
 
   async function getStream() {
@@ -414,14 +588,34 @@
         <div class="cambig" hidden></div>
         <span class="camrec" hidden>● ${esc(L.camRecording)}</span>
         <div class="camwait"><span class="spin" aria-hidden="true"></span><span>${esc(L.camLoading)}</span></div>
+        <span class="camlight" hidden>💡 ${esc(L.camBoost)}</span>
       </div>
       <p class="camsay" aria-live="polite"><b class="camstate"></b><span class="camhint"></span></p>
+      ${mode.kind === "template" ? checklistHtml(opts.key, mode.tpl) : ""}
       <div class="camctl">
         ${mode.kind === "template" ? `<button class="btn primary camgo" data-cam="go" disabled>▶ ${esc(L.camStart)}</button>` : ""}
       </div>
       <p class="camnote">${modeNote(opts.key, mode)}</p>
       ${teach}
     </div>`;
+  }
+  // "What the camera checks": one line for each part of the sign. After a try, each line shows ✓ or
+  // the change to make, so the learner sees what was right as well as what to fix.
+  const PARTS = [["hands", "✋"], ["fingers", "🖐"], ["palm", "🔄"], ["point", "👆"], ["place", "📍"], ["move", "↔"]];
+  function checklistHtml(key, tpl) {
+    const L = T(), opt = signOpts(key, tpl);
+    const rows = PARTS.filter(([p]) => p !== "place" || opt.place);
+    return `<div class="camlist"><b>${esc(L.camChkTitle)}</b><ul>${rows.map(([p, icon]) =>
+      `<li data-part="${p}"><span class="ico" aria-hidden="true">${icon}</span><span class="lbl">${esc(L["camChk_" + p] + (p === "move" ? " " + (opt.still ? L.camChkStill : L.camChkMoves) : ""))}</span><span class="res"></span></li>`).join("")}</ul></div>`;
+  }
+  function markChecklist(fixes) {
+    if (!ui || !ui.list) return;
+    ui.list.classList.add("done");
+    ui.list.querySelectorAll("li").forEach(li => {
+      const f = fixes && fixes.find(x => x.part === li.dataset.part && x.sev >= 1);
+      li.className = f ? "bad" : "good";
+      li.querySelector(".res").textContent = f ? f.text : "✓";
+    });
   }
   function modeNote(key, mode) {
     const L = T();
@@ -463,8 +657,8 @@
     let mode = modeFor(opts.key);
     slot.innerHTML = panelHtml(opts, mode);
     const q = sel => slot.querySelector(sel);
-    ui = { slot, opts, mode, video: q(".camvid"), canvas: q(".camdraw"), state: q(".camstate"), hint: q(".camhint"), big: q(".cambig"), rec: q(".camrec"), wait: q(".camwait") };
-    Object.assign(S, { mark: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
+    ui = { slot, opts, mode, video: q(".camvid"), canvas: q(".camdraw"), state: q(".camstate"), hint: q(".camhint"), big: q(".cambig"), rec: q(".camrec"), wait: q(".camwait"), light: q(".camlight"), list: q(".camlist") };
+    Object.assign(S, { mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
     slot.querySelector(".cam").addEventListener("click", onClick);
     const L = T();
     say(L.camLoading, "");
@@ -514,28 +708,115 @@
     step();
   }
 
+  // ---------- Seeing well in poor light and busy rooms ----------
+  // Light: a few times a second the site measures how bright the picture is. When it is dim or flat
+  // (low contrast), each frame is brightened and stretched before the hand tracker sees it.
+  // The learner sees their normal camera picture; only the tracker gets the brightened copy.
+  const light = { at: 0, lut: null, level: "ok", work: null, small: null, used: 0 };
+  function measureLight(v) {
+    if (!light.small) { light.small = document.createElement("canvas"); light.small.width = 64; light.small.height = 48; }
+    const g = light.small.getContext("2d", { willReadFrequently: true });
+    g.drawImage(v, 0, 0, 64, 48);
+    const d = g.getImageData(0, 0, 64, 48).data, hist = new Array(256).fill(0);
+    let sum = 0, mid = 0, midN = 0, edge = 0, edgeN = 0;
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      const y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      hist[y]++; sum += y;
+      const x = p % 64, r = (p / 64) | 0;
+      if (x > 16 && x < 48 && r > 8) { mid += y; midN++; } else if (r < 10 || x < 8 || x > 56) { edge += y; edgeN++; }
+    }
+    const n = 64 * 48, mean = sum / n / 255;
+    const pct = q => { let c = 0; for (let k = 0; k < 256; k++) { c += hist[k]; if (c >= q * n) return k; } return 255; };
+    const lo = pct(0.02), hi = Math.max(lo + 20, pct(0.98));
+    light.level = mean < 0.13 ? "dark" : (edge / edgeN > 205 && mid / midN < (edge / edgeN) * 0.4) ? "backlit" : mean < 0.36 || hi - lo < 120 ? "dim" : "ok";
+    if (light.level === "ok") { light.lut = null; return; }
+    // Stretch the levels, then lift the dark parts (gamma) so the middle comes out near half brightness.
+    const m = Math.min(0.9, Math.max(0.05, (mean * 255 - lo) / (hi - lo)));
+    const gamma = Math.max(0.45, Math.min(1, Math.log(0.45) / Math.log(m)));
+    const lut = light.lut || new Uint8ClampedArray(256);
+    for (let k = 0; k < 256; k++) lut[k] = 255 * Math.pow(Math.min(1, Math.max(0, (k - lo) / (hi - lo))), gamma);
+    light.lut = lut;
+  }
+  function trackerImage(v) {
+    if (!light.lut) return v;
+    const w = Math.min(640, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+    if (!light.work) light.work = document.createElement("canvas");
+    const c = light.work;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(v, 0, 0, w, h);
+    const img = g.getImageData(0, 0, w, h), d = img.data, lut = light.lut;
+    for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  // Smoothing: in dim light the points shake from frame to frame. Each hand is followed from the last frame
+  // and its points are smoothed (a "one euro" filter: strong smoothing when the hand is still, little when it moves fast).
+  let tracks = [];
+  function smoothHands(hands, ts) {
+    const next = [], used = new Set();
+    for (const h of hands) {
+      let best = null, bd = Infinity;
+      for (const t of tracks) { const d = dist2(t.img[0], h.img[0]); if (d < bd && !used.has(t)) { bd = d; best = t; } }
+      if (best) used.add(best);
+      if (!best || bd > 0.12) { next.push({ img: h.img, world: h.world, raw: h.raw, t: ts }); continue; }
+      const dt = Math.max(1, ts - best.t) / 1000, speed = bd / dt;
+      const a = Math.min(1, 1 - Math.exp(-dt * 2 * Math.PI * (1.2 + 6 * speed)));
+      const mix = (p, q) => p.map((v, k) => q[k] + a * (v - q[k]));
+      const img = h.img.map((p, i) => mix(p, best.img[i])), world = h.world.map((p, i) => mix(p, best.world[i]));
+      next.push({ img, world, raw: img.map(p => ({ x: p[0] / h.aspect, y: p[1], z: p[2] / h.aspect })), t: ts });
+    }
+    tracks = next;
+    return next.map(t => ({ img: t.img, world: t.world, raw: t.raw }));
+  }
+
   function detect(m, v, ts) {
     const aspect = v.videoWidth / v.videoHeight;
-    const res = m.hands.detectForVideo(v, ts);
-    const hands = (res.landmarks || []).map((lm, i) => ({
-      raw: lm,
+    if (ts - light.at > 400) { light.at = ts; try { measureLight(v); } catch (e) { light.lut = null; } }
+    const src = trackerImage(v);
+    frameNo++;
+    // The body first: with more than one person in view, the learner is the biggest (closest) one.
+    if (m.pose && (ts - lastPoseRun > 200 || !lastPose)) {
+      lastPoseRun = ts;
+      try {
+        const pr = m.pose.detectForVideo(src, ts);
+        let pick = null;
+        for (const p of pr.landmarks || []) {
+          const ls = [p[11].x * aspect, p[11].y], rs = [p[12].x * aspect, p[12].y];
+          const sw = dist2(ls, rs);
+          if (sw > 0.04 && (!pick || sw > pick.sw)) pick = { m: [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2], sw, nose: [p[0].x * aspect, p[0].y] };
+        }
+        if (pick) { lastPose = pick; lastPoseAt = ts; } else if (ts - lastPoseAt > 1200) lastPose = null;
+      } catch (e) { /* keep last */ }
+    }
+    const body = lastPose && ts - lastPoseAt < 1500 ? lastPose : null;
+    // In dim light the plain picture and the brightened one are both tried (each with its own tracker),
+    // and the one where more hands are found is used. Brightening helps in a dark room, but sometimes
+    // loses a hand that the plain picture still shows, so neither is trusted alone.
+    let res = m.hands.detectForVideo(v, ts);
+    if (src !== v) {
+      const bh = m.brightHands && m.brightHands();
+      if (bh) {
+        try { const rb = bh.detectForVideo(src, ts); if ((rb.landmarks || []).length > (res.landmarks || []).length) { res = rb; light.used++; } } catch (e) { /* keep the plain result */ }
+      }
+    }
+    let hands = (res.landmarks || []).map((lm, i) => ({
+      raw: lm, aspect,
       img: lm.map(p => [p.x * aspect, p.y, p.z * aspect]),
       world: ((res.worldLandmarks || [])[i] || lm).map(p => [p.x, p.y, p.z])
     }));
-    frameNo++;
-    if (m.pose && (frameNo % 3 === 0 || !lastPose)) {
-      try {
-        const pr = m.pose.detectForVideo(v, ts);
-        const p = pr.landmarks && pr.landmarks[0];
-        if (p) {
-          const ls = [p[11].x * aspect, p[11].y], rs = [p[12].x * aspect, p[12].y];
-          const sw = dist2(ls, rs);
-          lastPose = sw > 0.04 ? { m: [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2], sw, nose: [p[0].x * aspect, p[0].y] } : null;
-          lastPoseAt = ts;
-        } else if (ts - lastPoseAt > 600) lastPose = null;
-      } catch (e) { /* keep last */ }
-    }
-    return { t: ts, hands, body: lastPose && ts - lastPoseAt < 800 ? lastPose : null };
+    // Keep only the learner's hands: near their shoulders and about the right size for them.
+    // Hands of someone walking behind, or a hand-like shape in a busy background, are left out.
+    if (body) {
+      hands = hands.filter(h => {
+        const w = h.img[0], dx = Math.abs(w[0] - body.m[0]) / body.sw, dy = (w[1] - body.m[1]) / body.sw;
+        const size = dist2(h.img[0], h.img[9]) / body.sw;
+        return dx < 2.4 && dy > -2.2 && dy < 3.2 && size > 0.14 && size < 1.6;
+      }).sort((a, b) => dist2(a.img[9], body.m) - dist2(b.img[9], body.m));
+    } else hands.sort((a, b) => dist2(b.img[0], b.img[9]) - dist2(a.img[0], a.img[9]));
+    hands = smoothHands(hands.slice(0, 2), ts);
+    return { t: ts, hands, body };
   }
 
   const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
@@ -554,13 +835,44 @@
       g.fillStyle = "#fff";
       for (const p of h.raw) { g.beginPath(); g.arc(p.x * c.width, p.y * c.height, Math.max(2.5, c.width / 220), 0, 7); g.fill(); }
     });
-    if (S.mark && fr.hands.length) {
-      // Ring on the fingertip to touch, green when the touch looks right.
-      const r = c.width / 28, x = S.mark.x * c.width, y = S.mark.y * c.height;
-      g.lineWidth = Math.max(4, c.width / 130); g.strokeStyle = S.mark.ok || S.done ? "#2fbf71" : "#FF5A8A";
+    const ring = (pt, ok, scale) => {
+      const r = c.width / 28 * (scale || 1), x = pt.x * c.width, y = pt.y * c.height;
+      g.lineWidth = Math.max(4, c.width / 130); g.strokeStyle = ok || S.done ? "#2fbf71" : "#FF5A8A";
       g.beginPath(); g.arc(x, y, r * (1 + 0.15 * Math.sin(fr.t / 160)), 0, 7); g.stroke();
+    };
+    // Rings on the fingertips to touch, or to put up or fold down; green when right.
+    if (S.mark && fr.hands.length) ring(S.mark, S.mark.ok);
+    if (S.marks && fr.hands.length) S.marks.forEach(p => ring(p, false, 0.8));
+    // After a try: the finger(s) to change glow pink on the learner's own hand, and a dashed circle
+    // shows where the hand should go. It stays for a few seconds.
+    const fx = S.fix;
+    if (fx && !S.done && fr.t < fx.until) {
+      const pulse = 0.6 + 0.4 * Math.sin(fr.t / 180);
+      fr.hands.forEach((h, k) => {
+        if (fx.side && sideOf(fr, k) !== fx.side && fr.hands.length > 1) return;
+        g.strokeStyle = `rgba(255, 90, 138, ${pulse})`; g.lineWidth = Math.max(8, c.width / 70); g.lineCap = "round";
+        g.beginPath();
+        if (fx.fingers) for (const f of fx.fingers) { const ch = [0].concat(FINGERS[f]); for (let i = 1; i < ch.length; i++) { g.moveTo(h.raw[ch[i - 1]].x * c.width, h.raw[ch[i - 1]].y * c.height); g.lineTo(h.raw[ch[i]].x * c.width, h.raw[ch[i]].y * c.height); } }
+        else if (fx.part === "palm" || fx.part === "point") for (const [a, b] of BONES) { g.moveTo(h.raw[a].x * c.width, h.raw[a].y * c.height); g.lineTo(h.raw[b].x * c.width, h.raw[b].y * c.height); }
+        g.stroke();
+      });
+      if (fx.target && fr.body) {
+        const asp = v.videoWidth / v.videoHeight, sgn = fx.target.flip ? -1 : 1;
+        const x = (fr.body.m[0] + sgn * fx.target.x * fr.body.sw) / asp * c.width, y = (fr.body.m[1] + fx.target.y * fr.body.sw) * c.height;
+        const r = fr.body.sw / asp * c.width * 0.28;
+        g.setLineDash([12, 10]); g.lineWidth = Math.max(4, c.width / 130); g.strokeStyle = `rgba(255, 196, 61, ${0.5 + 0.5 * pulse})`;
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]);
+      }
     }
+    ui.light.hidden = !light.lut;
   }
+  // Which of the learner's hands hand k is (the camera picture is not mirrored: the right hand is on the left).
+  function sideOf(fr, k) {
+    const x = fr.hands[k].img[9][0];
+    if (fr.hands.length === 2) return x <= fr.hands[1 - k].img[9][0] ? "R" : "L";
+    return fr.body ? (x <= fr.body.m[0] ? "R" : "L") : "R";
+  }
+  const lightHint = () => { const L = T(); return light.level === "dark" ? L.camDark : light.level === "backlit" ? L.camBacklit : L.camShowHandsLight; };
 
   function onFrame(fr) {
     const L = T();
@@ -570,6 +882,7 @@
     if (ui.mode.kind === "rule") {
       const r = RULES[ui.mode.rule](fr, ui.mode.chk);
       S.mark = r.mark ? { x: r.mark.x, y: r.mark.y, ok: r.ok } : null;
+      S.marks = !r.ok && r.marks && r.marks.length ? r.marks : null;
       if (r.ok) {
         // Hold for half a second (and at least 3 frames, for slow phones).
         if (!S.ruleOkSince) { S.ruleOkSince = fr.t; S.okFrames = 0; }
@@ -581,11 +894,11 @@
         S.misses = (S.misses || 0) + 1;
         if (S.ruleOkSince && (S.misses < 3 || fr.t - S.lastOkAt < 450)) return;
         S.ruleOkSince = 0;
-        pushHint(fr.t, r.hint);
+        pushHint(fr.t, !fr.hands.length && light.level !== "ok" && light.level !== "dim" ? lightHint() : r.hint);
       }
     } else if (!fr.hands.length && fr.t - S.lastHandsAt > 2500 && fr.t - S.startAt > 2500) {
-      say(null, L.camShowHandsLight);
-    } else if (fr.hands.length && ui.hint.textContent === L.camShowHandsLight) {
+      say(null, lightHint());
+    } else if (fr.hands.length && [L.camShowHandsLight, L.camDark, L.camBacklit].includes(ui.hint.textContent)) {
       say(null, "");
     }
   }
@@ -629,7 +942,7 @@
   function startRecording(purpose) {
     const L = T();
     const my = loopId;
-    S.done = false; ui.big.hidden = true;
+    S.done = false; S.fix = null; ui.big.hidden = true;
     ui.slot.querySelectorAll(".camagain").forEach(b => b.remove());
     ui.slot.querySelectorAll("[data-cam=go],[data-cam=rec]").forEach(b => b.disabled = true);
     say(L.camGetReady, "");
@@ -667,11 +980,15 @@
     say(L.camChecking, "");
     const b = prepare(r.frames, true);
     const verdict = judgeTemplate(ui.opts.key, [a, b], allTemplates(), ui.opts.topicKeys || []);
-    if (verdict.ok) return success();
+    if (verdict.ok) { markChecklist([]); return success(); }
+    // Show the most important change on the learner's own hand for a few seconds.
+    const top = verdict.fixes.find(f => f.part !== "hands");
+    S.fix = top && (top.fingers || top.target || top.part === "palm" || top.part === "point") ? Object.assign({}, top, { until: performance.now() + 7000 }) : null;
+    markChecklist(verdict.fixes.length && verdict.fixes[0].sev >= 1 ? verdict.fixes : verdict.fixes.slice(0, 1).map(f => Object.assign({}, f, { sev: 1 })));
     const close = verdict.ratio < 1.35;
     if (verdict.other) {
       const w = ui.opts.wordOf ? ui.opts.wordOf(verdict.other) : verdict.other;
-      say(L.camNotQuite, fill(L.camLooksLike, { w }));
+      say(L.camNotQuite, fill(L.camLooksLike, { w }) + " " + verdict.hint);
     } else say(close ? L.camAlmost : L.camNotQuite, verdict.hint);
     showBig(close ? "👍" : "💪", true);
   }
@@ -755,7 +1072,7 @@
     const entry = loc[key] && loc[key].samples ? loc[key] : { samples: [] };
     entry.samples.push({ f: a.seq, m: round(a.motion), d: Math.round(a.dur) });
     const keep = { pic: pictureOf(a.seg) || entry.pic || null, picOk: false, text: entry.text || null };
-    const tpl = Object.assign(entry.samples.length >= 2 ? buildTemplate(entry.samples, by.trim()) : Object.assign(entry, { by: by.trim() }), keep);
+    const tpl = Object.assign(entry.samples.length >= 2 ? buildTemplate(entry.samples, by.trim(), key) : Object.assign(entry, { by: by.trim() }), keep);
     loc[key] = tpl;
     if (!store.set(LOCAL_KEY, loc)) { say("", L.camTeachFull); return; }
     const n = tpl.samples.length;
@@ -813,10 +1130,19 @@ ${lines.join(",\n")}
     }
   }
 
+  // Start loading the hand tracker early (on a sign page), so "Try with camera" opens at once.
+  // Skipped when the device asks to save data.
+  function preload() {
+    const c = navigator.connection || {};
+    if (c.saveData || /2g/.test(c.effectiveType || "")) return;
+    const go = () => { loadModels().catch(() => {}); loadTemplates(); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  }
+
   window.HSHCamera = {
-    open, stop, pictureFor,
+    open, stop, pictureFor, preload,
     supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
     // For tests and the audit: pure functions with no camera.
-    _test: { fingerStates, handFeatures, RULES, prepare, buildTemplate, judgeTemplate, sampleDistance, modeFor, loadModels, allTemplates }
+    _test: { fingerStates, handFeatures, RULES, prepare, buildTemplate, judgeTemplate, sampleDistance, modeFor, loadModels, allTemplates, diagnose, signOpts, motionOf, seqCost, detect, light }
   };
 })();

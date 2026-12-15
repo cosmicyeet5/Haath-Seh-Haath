@@ -434,12 +434,15 @@
 
   // ---------- Camera practice (assets/camera.js) ----------
   // The sign's video (or its picture) shows small in the corner of the camera view.
+  // A picture that ships with the site (the alphabet chart, the drawn numbers) is shown first: it is clear at
+  // this small size and needs no internet. Signs that move keep their video.
   function refHtml(t, s, showVideo) {
     const src = showVideo ? videoSource(t, s) : { kind: "none" };
-    if (src.kind === "file") return `<video src="${esc(src.url)}" muted loop playsinline autoplay></video>`;
-    if (src.kind === "youtube") return clipFrame(src, word(s));
     const picture = pictureOf(s);
-    if (picture) return picture.svg;
+    if (src.kind === "file") return `<video src="${esc(src.url)}" muted loop playsinline autoplay></video>`;
+    const still = ((window.SIGN_CHECKS || {})[s.key] || {}).move === "still" || /^rule:/.test(((window.SIGN_CHECKS || {})[s.key] || {}).how || "");
+    if (picture && (still || src.kind !== "youtube")) return picture.svg;
+    if (src.kind === "youtube") return clipFrame(src, word(s));
     return s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`;
   }
   const camButton = () => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `✕ ${esc(T.camOff)}<small>${esc(T.camOffSub)}</small>` : `📷 ${esc(T.camTry)}<small>${esc(T.camTrySub)}</small>`}</button>`;
@@ -471,6 +474,7 @@
         <button data-step="${i + 1}" ${i === t.signs.length - 1 ? "disabled" : ""}>${esc(T.next)} →</button>
       </div>
       </div>`, dir);
+    if (!camOn && CAM() && CAM().preload) CAM().preload();
     if (camOn) startCamera(t, s, true, () => {
       // The camera saw the sign: give the star without redrawing the sheet (the camera keeps running).
       stars[s.key] = true; save();

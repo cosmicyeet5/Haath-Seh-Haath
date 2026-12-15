@@ -292,6 +292,20 @@ form.auth { display: grid; gap: 10px; }
 .camwait { position: absolute; z-index: 3; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #fff; font-weight: 600; padding: 16px; text-align: center; }
 .spin { width: 38px; height: 38px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .25); border-top-color: var(--marigold); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.camlight { position: absolute; z-index: 3; left: 10px; bottom: 10px; background: rgba(20, 24, 48, .78); color: #fff; border-radius: 999px; padding: 2px 12px; font-weight: 600; font-size: calc(13px * var(--fs)); }
+.camlight[hidden] { display: none; }
+.camlist { width: 100%; text-align: left; border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px; background: var(--surface); }
+.camlist b { font-size: calc(15px * var(--fs)); color: var(--muted); }
+.camlist ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.camlist li { display: grid; grid-template-columns: 1.6em 1fr auto; column-gap: 6px; align-items: start; font-size: calc(16px * var(--fs)); padding: 3px 6px; border-radius: 10px; }
+.camlist .ico { text-align: center; }
+.camlist .res { grid-column: 3; font-weight: 700; }
+.camlist li.bad .res { grid-column: 2 / 4; }
+.camlist .res:empty { display: none; }
+.camlist li.good .res { color: #1f8a4c; }
+.camlist li.bad { background: rgba(255, 90, 138, .14); }
+.camlist li.bad .res { color: var(--ink); }
+.camlist li.bad .lbl::after { content: " ✗"; color: #d6336c; font-weight: 800; }
 .camsay { display: grid; gap: 2px; min-height: 3.2em; align-content: start; }
 .camsay b { font-family: var(--display); font-weight: 800; font-size: calc(24px * var(--fs)); line-height: 1.2; color: var(--c); }
 .camsay span { font-size: calc(18px * var(--fs)); font-weight: 600; }
