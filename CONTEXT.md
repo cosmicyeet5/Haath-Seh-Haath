@@ -15,7 +15,7 @@ topic, watch each sign, sign it together, and earn stars. A camera feature check
 the device and gives hints.
 
 * Live site: **https://haath-seh-haath.vercel.app**
-* Repo: **https://github.com/cosmicyeet5/haath-seh-haath** (private, default branch `main`)
+* Repo: **https://github.com/cosmicyeet5/haath-seh-haath** (public, default branch `main`)
 * Owner: Krithik (GitHub `cosmicyeet5`)
 * Audience: young deaf children and their families, in **English, Hindi and Marathi**.
   Keep language simple, friendly and short. Many parents read on low-end Android phones.
@@ -37,7 +37,8 @@ owner** when the repo is **private**. A commit pushed by anyone else is **blocke
 contributing access"), and the live site does not change. See
 https://vercel.com/docs/deployments/troubleshoot-project-collaboration
 
-So, depending on how the owner has set things up (check with them; section 10 has the current status):
+**Chosen setup (15 Dec 2026): the repo is public**, so collaboration is free and pushes from either person deploy.
+If the repo is ever made private again while Vercel is on Hobby, the table below says what to do.
 
 | Setup | What the co-editor does |
 |---|---|
@@ -183,8 +184,8 @@ CAMERA.md             Full description of the camera feature and a sign-by-sign 
 ## 10. Current status and open work (15 Dec 2026)
 
 * Live and working in guest mode. Firebase sign-in not configured yet.
-* Repo is private; Vercel is on Hobby. Collaboration setup chosen by the owner: **see the note the owner adds here**
-  (public repo, PR-and-merge, or Vercel Pro). Until then, use branch + pull request and let the owner merge.
+* Repo is public and Vercel is on Hobby, so pushes from the co-editor deploy too. For anything big or risky,
+  push a branch and open a pull request first: Vercel posts a preview link on the PR so both people can check it.
 * Camera checks have not been tried by many real users yet. Next work the owner wants:
   1. Better, more specific camera hints (see section 8).
   2. More robust tracking in poor light / shaky video.
@@ -195,7 +196,8 @@ CAMERA.md             Full description of the camera feature and a sign-by-sign 
 
 ## 11. Things not to do
 
-* Don't commit secrets. (There are none today. A Firebase web config is fine to commit.)
+* The repo is **public**: never commit secrets, passwords, API tokens or private data about children or families.
+  (There are none today. A Firebase web config is fine to commit; protect data with Firestore rules instead.)
 * Don't add trackers, analytics that record video, or send camera data anywhere.
 * Don't approve sign videos or sign pictures on a signer's behalf.
 * Don't force-push or rewrite history on `main`.
