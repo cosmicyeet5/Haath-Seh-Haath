@@ -43,5 +43,7 @@ Until `apiKey` is filled in, the site runs in guest mode and keeps stars on the 
 Stars earned as a guest are added to the account the first time that person signs in.
 
 ## Hosting
+The live site is https://haath-seh-haath.vercel.app. Every push to `main` goes live on Vercel in about a minute.
+
 Any static host works, for example Firebase Hosting, Netlify, Vercel or GitHub Pages.
 Sign-in and the camera need the site to be served over https (or localhost), not opened as a file.
