@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>Learn signs from videos</title>
+<style>
+  :root { --bg: #f4f6fb; --ink: #1d2440; --muted: #5b6480; --line: #d9deea; --ok: #1f8a4c; --bad: #b3261e; --accent: #3a4fd6; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 8px 0; }
+  p { margin: 6px 0; color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  button { font: inherit; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.main { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #stage { position: relative; width: 960px; max-width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+  #stage iframe, #stage video.src { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #status { font-weight: 600; }
+  #log { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; max-height: 260px; overflow: auto; font: 13px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+  td.ok { color: var(--ok); } td.bad { color: var(--bad); }
+</style>
+</head>
+<body data-lang="en">
+<main>
+  <h1>Learn signs from the ISL dictionary videos</h1>
+  <p>This page plays each sign's dictionary clip and records the hand movements, the same way "Teach the camera" records a signer.
+     Only numbers are kept (finger bends, hand direction, position and movement). No picture or video is saved.</p>
+  <p>Press Start, then choose <b>this tab</b> when the browser asks what to share. Keep this tab visible until it finishes (about 10 minutes).</p>
+  <div class="row">
+    <button class="main" id="go">Start</button>
+    <label><input type="checkbox" id="redo"> Learn again signs that are already learned</label>
+    <span id="status"></span>
+  </div>
+  <div id="stage"><div id="yt"></div></div>
+  <div class="row">
+    <button id="dl" disabled>Download sign-templates.js</button>
+    <button id="dlr" disabled>Download learn-report.json</button>
+  </div>
+  <div id="out"></div>
+  <h2>Log</h2>
+  <pre id="log"></pre>
+</main>
+<video id="cap" muted playsinline hidden></video>
+<canvas id="cv" hidden></canvas>
+<script src="assets/i18n.js"></script>
+<script src="assets/sign-checks.js"></script>
+<script src="video-links.js"></script>
+<script src="sign-templates.js"></script>
+<script src="assets/camera.js"></script>
+<script>
+(function () {
+  "use strict";
+  const X = window.HSHCamera._test;
+  const BY = "ISL dictionary video (RKMVU-CBE)";
+  const LOCAL_KEY = "hsh-cam-templates";
+  const COMBINED = new Set(["VlqddxqAYQo", "ZXqhw1b6_DY"]);   // the alphabet and number videos hold many signs
+  const params = new URLSearchParams(location.search);
+  const TEST_FILE = params.get("file");                        // testing: a local video file instead of YouTube
+  const ONLY = params.get("only") ? params.get("only").split(",") : null;
+  const $ = id => document.getElementById(id);
+  const logEl = $("log");
+  const log = (...a) => { logEl.textContent += a.join(" ") + "\n"; logEl.scrollTop = 1e9; console.log("[learn]", ...a); };
+  const status = s => { $("status").textContent = s; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const round = x => x == null ? null : Math.round(x * 1000) / 1000;
+  async function waitUntil(fn, ms) { const t0 = performance.now(); while (!fn()) { if (performance.now() - t0 > ms) return false; await sleep(50); } return true; }
+
+  function parse(url) {
+    const m = String(url).match(/[?&]v=([\w-]{11})/);
+    const q = k => { const r = String(url).match(new RegExp("[?&]" + k + "=([\\d.]+)")); return r ? +r[1] : null; };
+    return m ? { id: m[1], t: q("t") || 0, end: q("end") } : null;
+  }
+  const isRule = k => String(((window.SIGN_CHECKS || {})[k] || {}).how || "").indexOf("rule:") === 0;
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  };
+
+  // ---------- Frames from the shared tab (or a local test video) ----------
+  const cap = $("cap"), cv = $("cv"), g = cv.getContext("2d", { willReadFrequently: true });
+  let models = null, cropped = false, onCapFrame = null, lastPose = null, lastPoseAt = 0, lastTs = 0;
+  async function startCapture() {
+    if (TEST_FILE) return;
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" });
+    const track = s.getVideoTracks()[0];
+    try {
+      if (window.CropTarget && track.cropTo) { await track.cropTo(await CropTarget.fromElement($("stage"))); cropped = true; }
+    } catch (e) { log("Could not crop to the video, using the whole tab:", e.message); }
+    cap.srcObject = s; await cap.play();
+    log("Sharing this tab", cropped ? "(cropped to the video)" : "(whole tab)", cap.videoWidth + "x" + cap.videoHeight);
+    const step = () => { if (onCapFrame) onCapFrame(); cap.requestVideoFrameCallback(step); };
+    cap.requestVideoFrameCallback(step);
+  }
+  // Copy the video area of the current frame into the canvas.
+  function grab(src) {
+    let sx = 0, sy = 0, sw = src.videoWidth, sh = src.videoHeight;
+    if (src === cap && !cropped) {
+      const r = $("stage").getBoundingClientRect(), k = sw / window.innerWidth;
+      sx = r.left * k; sy = r.top * k; sw = r.width * k; sh = r.height * k;
+    }
+    const w = Math.min(960, Math.round(sw)), h = Math.round(w * sh / sw);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    g.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+  }
+  function detect(t) {
+    let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
+    const aspect = cv.width / cv.height;
+    const res = models.hands.detectForVideo(cv, ts);
+    const hands = (res.landmarks || []).map((lm, i) => ({
+      img: lm.map(p => [p.x * aspect, p.y, p.z * aspect]),
+      world: ((res.worldLandmarks || [])[i] || lm).map(p => [p.x, p.y, p.z])
+    }));
+    if (models.pose) {
+      try {
+        const p = (models.pose.detectForVideo(cv, ts).landmarks || [])[0];
+        if (p) {
+          const ls = [p[11].x * aspect, p[11].y], rs = [p[12].x * aspect, p[12].y];
+          const sw = Math.hypot(ls[0] - rs[0], ls[1] - rs[1]);
+          if (sw > 0.04) { lastPose = { m: [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2], sw }; lastPoseAt = t; }
+        }
+      } catch (e) { /* keep the last body */ }
+    }
+    return { t, hands, body: lastPose && Math.abs(t - lastPoseAt) < 800 ? lastPose : null };
+  }
+
+  // ---------- Player ----------
+  let player = null, testVid = null;
+  function loadYT() {
+    return new Promise((res, rej) => {
+      if (window.YT && window.YT.Player) return res();
+      window.onYouTubeIframeAPIReady = res;
+      const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.onerror = () => rej(new Error("YouTube did not load"));
+      document.head.appendChild(s);
+    });
+  }
+  async function makePlayer() {
+    if (TEST_FILE) {
+      testVid = document.createElement("video"); testVid.className = "src"; testVid.muted = true; testVid.playsInline = true; testVid.src = TEST_FILE;
+      $("stage").appendChild(testVid); await new Promise(r => testVid.addEventListener("loadedmetadata", r, { once: true }));
+      return;
+    }
+    await loadYT();
+    await new Promise(res => {
+      player = new YT.Player("yt", {
+        host: "https://www.youtube-nocookie.com", width: 960, height: 540,
+        playerVars: { controls: 0, mute: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin },
+        events: { onReady: res }
+      });
+    });
+  }
+  // Play one stretch of a video and keep the frames (video time in ms).
+  async function playStretch(id, from, to, rate) {
+    const frames = [];
+    const take = (src, vt) => { grab(src); frames.push(detect(vt * 1000)); };
+    if (TEST_FILE) {
+      const v = testVid; v.playbackRate = rate; v.currentTime = from; await v.play();
+      const end = to == null ? v.duration : to;
+      await new Promise(res => {
+        let done = false;
+        const fin = () => { if (!done) { done = true; v.pause(); res(); } };
+        v.addEventListener("ended", fin, { once: true });
+        const step = () => { if (done) return; if (v.currentTime >= end || v.ended) return fin(); take(v, v.currentTime); v.requestVideoFrameCallback(step); };
+        v.requestVideoFrameCallback(step);
+      });
+      return { frames, end };
+    }
+    player.loadVideoById({ videoId: id, startSeconds: from });
+    player.mute();
+    const ok = await waitUntil(() => player.getPlayerState() === 1 && player.getCurrentTime() >= from - 0.1, 20000);
+    if (!ok) throw new Error("video " + id + " did not start");
+    player.setPlaybackRate(rate);
+    const end = to == null ? player.getDuration() - 0.05 : to;
+    let busy = false;
+    onCapFrame = () => {
+      if (busy || player.getPlayerState() !== 1) return;
+      busy = true; try { take(cap, player.getCurrentTime()); } finally { busy = false; }
+    };
+    await waitUntil(() => player.getCurrentTime() >= end || player.getPlayerState() === 0, 90000);
+    onCapFrame = null; player.pauseVideo();
+    return { frames, end };
+  }
+
+  // ---------- Cutting a recording into performances ----------
+  const up = fr => fr.hands.some(h => !fr.body || (h.img[9][1] - fr.body.m[1]) / fr.body.sw < 1.9);
+  function runs(frames) {
+    const out = []; let cur = null, downAt = null;
+    for (const fr of frames) {
+      if (up(fr)) { if (!cur) cur = []; cur.push(fr); downAt = null; }
+      else if (cur) { if (downAt == null) downAt = fr.t; if (fr.t - downAt > 300) { out.push(cur); cur = null; } }
+    }
+    if (cur) out.push(cur);
+    return out.filter(r => r.length >= 4 && r[r.length - 1].t - r[0].t >= 400);
+  }
+  function toSample(frames) {
+    if (frames.length < 4) return null;
+    const a = X.prepare(frames, false);
+    if (!a || a.seq.filter(f => f.length).length < N_MIN) return null;
+    return { f: a.seq, m: round(a.motion), d: Math.round(a.dur) };
+  }
+  const N_MIN = 8;   // at least 8 of the 12 frames must show a hand
+
+  async function learnSign(key) {
+    const src = TEST_FILE ? { id: "test", t: +(params.get("t") || 0), end: params.get("end") ? +params.get("end") : null } : parse(window.VIDEO_LINKS[key]);
+    const samples = [];
+    if (TEST_FILE || COMBINED.has(src.id)) {
+      // One performance per sign in the alphabet and number videos: play it three times.
+      for (const rate of [1, 0.75, 1, 0.5, 0.6]) {
+        if (samples.length >= 3) break;
+        const { frames } = await playStretch(src.id, src.t, src.end, rate);
+        const s = toSample(frames); if (s) samples.push(s);
+      }
+    } else {
+      // Word videos sign the word twice (without, then with a caption): keep both, and play it twice.
+      for (const rate of [1, 0.75, 0.5]) {
+        if (samples.length >= 4 || (rate === 0.5 && samples.length >= 3)) break;
+        const { frames } = await playStretch(src.id, 0, null, rate);
+        const first = frames.filter(fr => fr.t >= src.t * 1000 && fr.t <= src.end * 1000);
+        const s1 = toSample(first); if (s1) samples.push(s1);
+        const len = (src.end - src.t) * 1000;
+        const later = runs(frames.filter(fr => fr.t > src.end * 1000 + 300)).filter(r => r[r.length - 1].t - r[0].t < len * 2.5);
+        later.sort((a, b) => b.length - a.length);
+        const s2 = later.length ? toSample(later[0]) : null; if (s2) samples.push(s2);
+      }
+    }
+    return samples;
+  }
+
+  // ---------- Templates, separation check, saving ----------
+  const BEST = (a, tpl) => {
+    let b = Infinity;
+    for (const flip of [false, true]) {
+      const f = flip ? a.f.map(fr => fr.map(h => h.map((v, i) => (i === 15 || i === 16 || i === 17 || i === 19) && v != null ? round(-v) : v))) : a.f;
+      for (const s of tpl.samples) b = Math.min(b, X.sampleDistance(f, a.m, s).total);
+    }
+    return b;
+  };
+  function calibrate(learned) {
+    const keys = Object.keys(learned), rows = [];
+    for (const k of keys) {
+      const tpl = learned[k], topic = k.split(":")[0];
+      // Nearest other sign in the same topic (the camera only compares signs of one topic).
+      let near = Infinity, nearKey = "";
+      for (const o of keys) {
+        if (o === k || o.split(":")[0] !== topic) continue;
+        for (const s of learned[o].samples) { const d = BEST(s, tpl); if (d < near) { near = d; nearKey = o; } }
+      }
+      let worst = 0;
+      for (const s of tpl.samples) for (const s2 of tpl.samples) if (s !== s2) worst = Math.max(worst, X.sampleDistance(s.f, s.m, s2).total);
+      // A learner is a different person from the video's signer, so allow more room than for a signer's own samples,
+      // but stay clearly below the nearest other sign.
+      const wanted = Math.max(0.6, worst * 1.5 + 0.2);
+      const limit = Math.max(0.4, worst * 1.05 + 0.05, Math.min(wanted, near * 0.8));
+      tpl.limit = round(limit);
+      rows.push({ key: k, samples: tpl.samples.length, hands: tpl.hands, worst: round(worst), near: round(near), nearKey, limit: tpl.limit, tight: limit < 0.5 });
+    }
+    return rows;
+  }
+  function fileText(all) {
+    const lines = Object.keys(all).sort().map(k => `  ${JSON.stringify(k)}: ${JSON.stringify(all[k])}`);
+    return `// Camera check samples. Entries "by": "${BY}" were learned from the ISL dictionary clips with
+// tools/learn-from-videos.html; others were recorded by ISL signers with "Teach the camera" (?signer=1).
+// Each entry holds numbers about hand shape, direction, position and movement. No pictures or video.
+window.SIGN_TEMPLATES = {
+${lines.join(",\n")}
+};
+`;
+  }
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+
+  let result = null;
+  async function run() {
+    $("go").disabled = true;
+    try {
+      status("Loading hand tracking…");
+      models = await X.loadModels();
+      await makePlayer();
+      await startCapture();
+      const have = Object.assign({}, window.SIGN_TEMPLATES || {}, store.get(LOCAL_KEY, {}));
+      let keys = TEST_FILE ? ["test:a", "test:b"] : Object.keys(window.VIDEO_LINKS).filter(k => !isRule(k));
+      if (ONLY) keys = keys.filter(k => ONLY.indexOf(k) >= 0);
+      if (!$("redo").checked && !TEST_FILE) keys = keys.filter(k => !(have[k] && have[k].by === BY));
+      log("Signs to learn:", keys.length, keys.join(" "));
+      const learned = {}, failed = [];
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        status(`Learning ${i + 1} of ${keys.length}: ${k}`);
+        try {
+          const samples = await learnSign(k);
+          log(k, "→", samples.length, "samples", samples.map(s => `${s.d}ms/${s.f.filter(f => f.length).length}f/${Math.max(...s.f.map(f => f.length))}h`).join(" "));
+          if (samples.length >= 3) learned[k] = Object.assign(X.buildTemplate(samples, BY), { src: "video", pic: null, picOk: false, text: null });
+          else failed.push(k);
+        } catch (e) { log(k, "failed:", e.message); failed.push(k); }
+      }
+      // Calibrate together with signs learned before, so new and old don't get mixed up.
+      const pool = {};
+      for (const k in have) if (have[k] && have[k].by === BY && have[k].samples && !learned[k]) pool[k] = have[k];
+      Object.assign(pool, learned);
+      const rows = calibrate(pool);
+      // Save on this device (the site at this address uses them at once) ...
+      const loc = store.get(LOCAL_KEY, {});
+      for (const k in pool) loc[k] = pool[k];
+      if (!TEST_FILE && !store.set(LOCAL_KEY, loc)) log("Could not save in the browser (storage full). Use the download.");
+      // ... and as a file for the website.
+      const all = Object.assign({}, window.SIGN_TEMPLATES || {});
+      for (const k in pool) all[k] = pool[k];
+      result = { all, rows, failed, at: new Date().toISOString() };
+      window.LEARN_RESULT = result;
+      show(rows, failed);
+      $("dl").disabled = $("dlr").disabled = false;
+      status(`Done: ${Object.keys(learned).length} learned now, ${failed.length} not learned.`);
+    } catch (e) { status("Stopped: " + e.message); log("Stopped:", e.stack || e.message); window.LEARN_ERROR = e.message; }
+    $("go").disabled = false;
+  }
+  function show(rows, failed) {
+    const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    $("out").innerHTML = `<h2>Result</h2><table><tr><th>Sign</th><th>Samples</th><th>Hands</th><th>Own spread</th><th>Nearest other sign</th><th>Limit</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.key)}</td><td>${r.samples}</td><td>${r.hands}</td><td>${r.worst}</td><td class="${r.tight ? "bad" : "ok"}">${esc(r.nearKey)} ${r.near === Infinity ? "" : r.near}</td><td>${r.limit}</td></tr>`).join("")}
+      </table>${failed.length ? `<p class="bad">Not learned (hands not found clearly enough): ${esc(failed.join(", "))}</p>` : ""}`;
+  }
+  $("go").addEventListener("click", run);
+  $("dl").addEventListener("click", () => download("sign-templates.js", fileText(result.all), "text/javascript"));
+  $("dlr").addEventListener("click", () => download("learn-report.json", JSON.stringify({ rows: result.rows, failed: result.failed, at: result.at }, null, 1), "application/json"));
+  window.LEARN = { run, fileText: () => result && fileText(result.all) };
+})();
+</script>
+</body>
+</html>
