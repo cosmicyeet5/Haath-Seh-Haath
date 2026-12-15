@@ -82,8 +82,8 @@ Number signs name fingers too: *"I can see 5 fingers. Show 2. Fold your thumb, r
 
 **Still letters were being told to move.** The dictionary clips include the hand coming into the shot, so the samples
 for still letters (C, B, D, …) recorded a lot of movement, and a learner holding C perfectly still was told
-*"Make the movement a bit bigger"* and rejected. Checked on all 17 still letters: 16 were rejected that way before,
-none now. Letters and numbers are now marked `move: "still"` in `assets/sign-checks.js`, and movement is not compared
+*"Make the movement a bit bigger"* and rejected. Checked on all 17 still letters held perfectly still: 16 were rejected that way before; now 16 pass, and the
+one left (S, already a known weak spot) gets a finger correction, not a movement one. Letters and numbers are now marked `move: "still"` in `assets/sign-checks.js`, and movement is not compared
 for them. Movement is also measured more carefully (tracking slips and the other hand resting don't count as movement),
 and the place on the body is not compared for the alphabet clips (they are close-ups, so the body is mostly unknown).
 Each sign's limit was re-set for the new comparison: held-out signer samples are accepted 100 of 106 times (same as before),
