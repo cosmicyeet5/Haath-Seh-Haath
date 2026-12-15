@@ -591,13 +591,16 @@ Object.assign(window.STRINGS.mr, {
 // Redesign (Dec 2026): the account menu and the new colour name.
 Object.assign(window.STRINGS.en, {
   account: "Your account",
+  vidTraced: "Cartoon of a real signer",
   prefAccent_indigo: "Pink-purple"
 });
 Object.assign(window.STRINGS.hi, {
   account: "आपका खाता",
+  vidTraced: "असली साइनर का कार्टून",
   prefAccent_indigo: "गुलाबी-बैंगनी"
 });
 Object.assign(window.STRINGS.mr, {
   account: "तुमचे खाते",
+  vidTraced: "खऱ्या साइनरचे कार्टून",
   prefAccent_indigo: "गुलाबी-जांभळा"
 });

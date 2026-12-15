@@ -435,7 +435,11 @@
     }
     const ph = `<div class="ph" id="ph">${s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`}
       <b><span class="wave">👋</span> ${esc(T.videoSoon)}</b><small>${esc(T.videoSoonSub)}</small></div>`;
-    const badge = hidden => `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${icon("check")} ${esc(T.checkedBadge)}</span>`;
+    const approval = (window.VIDEO_CHECKED || {})[s.key] || "";
+    // A cartoon traced from a real signer says so; only a signer-checked video says "Checked".
+    const badge = hidden => /^Traced/.test(approval)
+      ? `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${esc(T.vidTraced)}</span>`
+      : `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${icon("check")} ${esc(T.checkedBadge)}</span>`;
     if (src.kind === "none") return `<div class="stage" id="stage">${ph}</div>`;
     if (src.kind === "youtube") {
       // Clips from a chosen reference video (not one an ISL signer checked for this site) say so.

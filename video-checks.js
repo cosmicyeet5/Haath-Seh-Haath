@@ -5,6 +5,9 @@
 //   "<topic>:<file name>": "who checked it and when",
 // Lines that start with "Chosen" are reference videos picked from YouTube, not checked by a signer
 // for this site; the page labels them "Reference video from YouTube".
+// Lines that start with "Traced" are cartoon videos whose every movement is traced (MediaPipe tracking)
+// from a real signer's video; the page labels them "Cartoon of a real signer". They are not AI-generated,
+// but they still need a fluent ISL signer's check before the line can say "Checked by".
 window.VIDEO_CHECKED = {
   "alphabet:a": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:b": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
@@ -22,7 +25,7 @@ window.VIDEO_CHECKED = {
   "alphabet:n": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:o": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:p": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
-  "alphabet:q": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
+  "alphabet:q": "Traced from SignAble's ISL alphabet video (letter Q, 4.7-7.4 s), 15 Dec 2026. Not yet checked by an ISL signer",
   "alphabet:r": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:s": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:t": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",

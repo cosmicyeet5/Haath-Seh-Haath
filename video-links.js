@@ -24,7 +24,7 @@ window.VIDEO_LINKS = {
   "alphabet:n": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=40&end=43",
   "alphabet:o": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=43&end=47",
   "alphabet:p": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=46&end=50",
-  "alphabet:q": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=50&end=52",
+  "alphabet:q": "videos/alphabet/q.mp4", // cartoon traced from a real signer (see video-checks.js)
   "alphabet:r": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=52&end=56",
   "alphabet:s": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=56&end=59",
   "alphabet:t": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=59&end=62",
