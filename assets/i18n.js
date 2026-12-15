@@ -462,6 +462,11 @@ Object.assign(window.STRINGS.mr, {
 // Camera: exact corrections after a try, the "What the camera checks" list, and light warnings (assets/camera.js).
 // {f} is a list of fingers from camFingerList, {p} a place from camPlaces, {d} a movement from camDirs.
 Object.assign(window.STRINGS.en, {
+  camFixThumbIn: "Bring your thumb in, close to the side of your hand.",
+  camFixThumbOut: "Move your thumb out, away from your fingers.",
+  camFixThumbAcross: "Fold your thumb across your palm.",
+  camFixToChin: "Bring your hand to your chin.",
+  camRightTip: "Tip for next time: {tip}",
   camFingerList: ["thumb", "first finger", "middle finger", "ring finger", "little finger"],
   camFingersAll: "fingers",
   camListAnd: " and ",
@@ -506,6 +511,11 @@ Object.assign(window.STRINGS.en, {
   camBoost: "Low light: brightening for the camera"
 });
 Object.assign(window.STRINGS.hi, {
+  camFixThumbIn: "अँगूठे को अंदर, हाथ के किनारे से सटाकर लाओ।",
+  camFixThumbOut: "अँगूठे को बाहर, उँगलियों से दूर ले जाओ।",
+  camFixThumbAcross: "अँगूठे को हथेली के ऊपर से मोड़ो।",
+  camFixToChin: "हाथ को ठुड्डी तक लाओ।",
+  camRightTip: "अगली बार के लिए: {tip}",
   camFingerList: ["अँगूठे", "तर्जनी उँगली", "बीच की उँगली", "अनामिका उँगली", "छोटी उँगली"],
   camFingersAll: "सारी उँगलियों",
   camListAnd: " और ",
@@ -550,6 +560,11 @@ Object.assign(window.STRINGS.hi, {
   camBoost: "कम रोशनी: कैमरे के लिए तस्वीर उजली की जा रही है"
 });
 Object.assign(window.STRINGS.mr, {
+  camFixThumbIn: "अंगठा आत, हाताच्या कडेला चिकटवून आण.",
+  camFixThumbOut: "अंगठा बाहेर, बोटांपासून लांब ने.",
+  camFixThumbAcross: "अंगठा तळहातावरून दुमडून घे.",
+  camFixToChin: "हात हनुवटीपर्यंत आण.",
+  camRightTip: "पुढच्या वेळेसाठी: {tip}",
   camFingerList: ["अंगठा", "तर्जनी", "मधले बोट", "अनामिका", "करंगळी"],
   camFingersAll: "सगळी बोटे",
   camListAnd: " आणि ",

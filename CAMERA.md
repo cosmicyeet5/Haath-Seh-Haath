@@ -54,13 +54,54 @@ so it still tells apart signs that look alike (for example brother and sister). 
 Only numbers about the hands are saved (finger bends, which way the palm faces, where the hands are and how far
 they move). Samples recorded in good light, with shoulders and both hands in frame, work best.
 
-### How the comparison works
-Each frame becomes a short list of numbers per hand: how bent each finger is, how spread the fingers are,
-which way the palm faces and the hand points, and where the hand is compared with the shoulders.
-The attempt and each signer sample are lined up in time (so slower or faster signing still matches), and compared.
-The signer's own samples set how much difference is allowed. The attempt is also mirrored, so a left-handed
-child signing with their left hand still matches. If the attempt is closer to a *different* taught sign in the
-same topic, the site says so: *That looks like "father".*
+### How the comparison works (full hand skeleton, since 15 Dec 2026)
+MediaPipe gives 21 points per hand (the wrist, and 4 points on each finger and the thumb), plus the shoulders and face.
+`assets/camera.js` turns every frame into 31 numbers per hand:
+
+* **Joint bends**: 3 per finger and thumb (15), in degrees. 0 is straight, about 90 is folded.
+* **Thumb position**: where the thumb tip is from the first finger's knuckle, across the palm, along the hand and out
+  of the palm, measured in palm sizes, so hand size and distance from the camera don't matter.
+* **Spread** between neighbouring fingers, **which way the palm faces**, **which way the hand points**.
+* **Place**: the hand from the middle of the shoulders, and from the chin, in shoulder widths. (The chin is placed below
+  the mouth by the nose-to-mouth distance; MediaPipe has no chin point.)
+
+Points are smoothed with a **One Euro filter** (steady when the hand is still, quick when it moves).
+
+**Ranges, not exact values.** From the signer's samples, each number gets a middle value and an accepted range: the middle
+plus or minus twice how much the samples vary, but never narrower than **20 degrees** for a joint (10 each side). So a
+child's hand, a different signer and camera wobble still fit. Outside the range the score fades over 25 more degrees,
+so each part gets a **soft score from 0 to 100%**, not right or wrong. (Settings: `MIN_HALF` and `SOFT` in `camera.js`.)
+
+**Key parts.** Each sign lists the parts that make it that sign in `assets/sign-checks.js` (`key`), for example
+C: every finger's bends and the thumb; mother: the first finger and the place at the chin. Key parts count 3 times,
+other parts half, so a joint that doesn't matter for the sign can't make it fail. These lists are a first reading; an ISL
+signer should check them.
+
+**Passing.** The weighted score must reach **72%** (`PASS`) with no key part under 50%. If everything else is strong
+(85% or more), one weak key part is allowed (two for signs with five or more key parts), and the "That looks right!" message
+adds it as a tip for next time.
+* **Still signs** (most letters) are checked live, like the built-in rules: make the sign and hold it. It passes when the
+  score stays above the line for half a second (at least 6 frames in a row).
+* **Moving signs** are recorded with Start: the try is lined up in time with the samples, every frame is scored, and it
+  passes when the averaged parts pass and at least half of the frames pass on their own.
+* The try is also mirrored, so a left-handed child matches. If another taught sign of the topic passes with a higher score,
+  the site says *That looks like "father"* instead.
+
+**Hints** name the single worst key part: *"Bend your first finger a little more, in a soft curve, like holding a ball."*,
+*"Move your thumb out, away from your fingers."*, *"Bring your hand to your chin."* (English, Hindi, Marathi).
+
+**Debug view:** open a page with `?debug=1`. Each joint is drawn green (in range), amber (close) or red (off), and every
+part's score is listed under the camera. It is not saved: it lasts for that page only.
+
+**Older samples.** The samples learned from the dictionary clips hold an older, shorter set of numbers (two bends per
+finger, no thumb position or chin). They still work: the parts they lack are left out, and the place against the shoulders
+stands in for the chin. Samples recorded with Teach the camera from now on use the full skeleton (`"v": 2`).
+`tools/recalibrate.js` set the old `limit` values; limits are no longer used (the ranges come from the samples).
+
+Tested on the stored samples (each sample checked against a model made from the others): 100 of 106 accepted
+(the same as the old comparison), and 4 of 476 tries with a different sign's sample accepted (H and J taken for R, T for S,
+D for T; S was already a known weak spot). With every joint of the try shifted by about 10 degrees, as
+for a different person's hand, 94 of 106 are still accepted (and 5 of 476 wrong ones).
 
 ## What changed on 15 Dec 2026: exact corrections, still letters, dim light
 

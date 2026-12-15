@@ -306,6 +306,7 @@ form.auth { display: grid; gap: 10px; }
 .camlist li.bad { background: rgba(255, 90, 138, .14); }
 .camlist li.bad .res { color: var(--ink); }
 .camlist li.bad .lbl::after { content: " ✗"; color: #d6336c; font-weight: 800; }
+.camdebug { width: 100%; margin: 0; text-align: left; font: 13px/1.35 ui-monospace, Menlo, monospace; background: #10142a; color: #d8e0ff; border-radius: 12px; padding: 8px 10px; white-space: pre-wrap; }
 .camsay { display: grid; gap: 2px; min-height: 3.2em; align-content: start; }
 .camsay b { font-family: var(--display); font-weight: 800; font-size: calc(24px * var(--fs)); line-height: 1.2; color: var(--c); }
 .camsay span { font-size: calc(18px * var(--fs)); font-weight: 600; }
