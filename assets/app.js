@@ -153,6 +153,7 @@
         <div class="divider">${esc(T.or)}</div>
         <button class="guestbtn" data-guest>${esc(T.guest)}</button>
         <p class="note">${esc(T.guestNote)}</p>
+        ${T.promise ? `<p class="promise"><span aria-hidden="true">🔒</span>${esc(T.promise)}</p>` : ""}
       </div></div>`;
   }
   function authError(e) {
@@ -215,6 +216,7 @@
         <section class="howto"><h2>${esc(T.parentsTitle)}</h2>
           <ol class="steps">${T.parentSteps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
           <p class="note">${esc(T.source)} · ${esc(user ? T.savedCloud : T.savedLocal)}</p>
+          ${T.promise ? `<p class="promise"><span aria-hidden="true">🔒</span>${esc(T.promise)}</p>` : ""}
         </section>
       </div></main>`;
   }

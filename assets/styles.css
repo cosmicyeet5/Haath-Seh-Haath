@@ -165,6 +165,7 @@ main { padding-block: 0 56px; }
 .steps li { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
 .steps .n { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--band); color: var(--band-ink); font-family: var(--display); font-weight: 800; display: grid; place-items: center; }
 .note { color: var(--muted); font-size: calc(15px * var(--fs)); }
+.promise { display: flex; gap: 8px; align-items: flex-start; margin: 0; background: color-mix(in srgb, var(--teal) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--teal) 40%, var(--line)); border-radius: 14px; padding: 10px 12px; font-size: calc(15px * var(--fs)); color: var(--ink); }
 
 /* Topic page */
 .topichead { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-top: 22px; }
@@ -519,6 +520,7 @@ button.pill:active, .back:active { transform: scale(.95); }
 :root[data-contrast="high"] .field input, :root[data-contrast="high"] .gbtn, :root[data-contrast="high"] .guestbtn { border-color: var(--line); }
 :root[data-contrast="high"] .linkish { color: var(--ink); }
 :root[data-contrast="high"] .banner { background: var(--surface); border: var(--bw) solid var(--line); }
+:root[data-contrast="high"] .promise { background: var(--surface); border: var(--bw) solid var(--line); }
 .sheet.swap.still .content { animation: none; }
 .lesson summary { list-style: none; }
 .lesson summary::-webkit-details-marker { display: none; }

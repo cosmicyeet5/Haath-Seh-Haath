@@ -576,3 +576,14 @@ Object.assign(window.STRINGS.mr, {
   prefMotionLess: "कमी",
   prefReset: "पूर्वीसारखे करा"
 });
+
+// Promise to parents, shown on the sign-in page and the home page.
+Object.assign(window.STRINGS.en, {
+  promise: "Free for every family. Your camera video never leaves your phone or computer."
+});
+Object.assign(window.STRINGS.hi, {
+  promise: "हर परिवार के लिए मुफ़्त। आपके कैमरे का वीडियो कभी भी आपके फ़ोन या कंप्यूटर से बाहर नहीं जाता।"
+});
+Object.assign(window.STRINGS.mr, {
+  promise: "प्रत्येक कुटुंबासाठी मोफत. तुमच्या कॅमेऱ्याचा व्हिडिओ कधीही तुमच्या फोन किंवा कॉम्प्युटरच्या बाहेर जात नाही."
+});
