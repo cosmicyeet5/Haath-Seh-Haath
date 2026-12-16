@@ -592,15 +592,18 @@ Object.assign(window.STRINGS.mr, {
 Object.assign(window.STRINGS.en, {
   account: "Your account",
   vidTraced: "Cartoon of a real signer",
+  vidAI: "AI video · not checked yet",
   prefAccent_indigo: "Pink-purple"
 });
 Object.assign(window.STRINGS.hi, {
   account: "आपका खाता",
   vidTraced: "असली साइनर का कार्टून",
+  vidAI: "AI वीडियो · अभी जाँचा नहीं गया",
   prefAccent_indigo: "गुलाबी-बैंगनी"
 });
 Object.assign(window.STRINGS.mr, {
   account: "तुमचे खाते",
   vidTraced: "खऱ्या साइनरचे कार्टून",
+  vidAI: "AI व्हिडिओ · अजून तपासलेला नाही",
   prefAccent_indigo: "गुलाबी-जांभळा"
 });

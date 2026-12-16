@@ -437,8 +437,8 @@
       <b><span class="wave">👋</span> ${esc(T.videoSoon)}</b><small>${esc(T.videoSoonSub)}</small></div>`;
     const approval = (window.VIDEO_CHECKED || {})[s.key] || "";
     // A cartoon traced from a real signer says so; only a signer-checked video says "Checked".
-    const badge = hidden => /^Traced/.test(approval)
-      ? `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${esc(T.vidTraced)}</span>`
+    const badge = hidden => /^(Traced|AI)/.test(approval)
+      ? `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${esc(/^AI/.test(approval) ? T.vidAI : T.vidTraced)}</span>`
       : `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${icon("check")} ${esc(T.checkedBadge)}</span>`;
     if (src.kind === "none") return `<div class="stage" id="stage">${ph}</div>`;
     if (src.kind === "youtube") {

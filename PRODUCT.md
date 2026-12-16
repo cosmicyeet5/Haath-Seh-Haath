@@ -28,6 +28,8 @@ Used at home, at eye level, child and grown-up together, often in short sessions
 ## Brand Commitments
 - Name: Haath Se Haath / हाथ से हाथ. Language stays simple, friendly and short.
 - Only videos and pictures approved by a fluent ISL signer are shown; never AI-generated sign videos.
+  Exception (16 Dec 2026, co-editor's decision, to be reviewed with the owner): alphabet Q uses a Gemini-made
+  realistic video, labelled on the page as "AI video, not checked yet", until a signer checks or replaces it.
 
 ## Evidence on Hand
 Real content only: the 60 signs and their words, the ISL alphabet chart (assets/signs/alphabet), drawn sign pictures, YouTube clips from the ISL dictionary channel (Indian Sign Language RKMVU-CBE). No testimonials, user numbers or partner claims exist; never invent them.
