@@ -24,7 +24,7 @@ A sign taught by a signer always uses the signer's samples, even if it also has 
 signer signs "3" or "good" differently, they can simply teach it and their version wins.
 
 **Today, 50 of the 60 signs are checked by the camera.** 16 use a built-in check, and 34 were learned from the
-ISL dictionary channel's own clips (RKMVU-CBE, youtube.com/@isldictionary): consonants B to Z, number 10, mother,
+ISL dictionary channel's own clips (RKMVU-CBE, youtube.com/@isldictionary): consonants B to Z (learned again on 16 Dec, see below), number 10, mother,
 father, baby, brother, sister, grandmother, grandfather, family, friend, love, thank you, sorry and wait.
 The other 10 (uncle, aunt, hello, bye, please, yes, no, good morning, good night, how are you) have no dictionary
 clip, so they stay in practice mode until a signer teaches them.
@@ -56,7 +56,7 @@ they move). Samples recorded in good light, with shoulders and both hands in fra
 
 ### How the comparison works (full hand skeleton, since 15 Dec 2026)
 MediaPipe gives 21 points per hand (the wrist, and 4 points on each finger and the thumb), plus the shoulders and face.
-`assets/camera.js` turns every frame into 31 numbers per hand:
+`assets/camera.js` turns every frame into 35 numbers per hand:
 
 * **Joint bends**: 3 per finger and thumb (15), in degrees. 0 is straight, about 90 is folded.
 * **Thumb position**: where the thumb tip is from the first finger's knuckle, across the palm, along the hand and out
@@ -102,6 +102,31 @@ Tested on the stored samples (each sample checked against a model made from the 
 (the same as the old comparison), and 4 of 476 tries with a different sign's sample accepted (H and J taken for R, T for S,
 D for T; S was already a known weak spot). With every joint of the try shifted by about 10 degrees, as
 for a different person's hand, 94 of 106 are still accepted (and 5 of 476 wrong ones).
+
+## What changed on 16 Dec 2026: person and hand boxes, letters learned again
+
+**Why G, H and other two-hand letters failed.** When two hands touch or cover each other, the hand tracker often found only
+one, so the try scored 0 and the learner was told "Use both hands". The samples had the same fault: M, R and Z were stored as
+one-hand letters, H had no usable two-hand samples in the middle, and H, J and Z were marked as moving only because the
+dictionary video fades from one letter to the next.
+
+**Person and hand boxes** (`findBody`, `viewFor`, `closeBox`, `detect` in `assets/camera.js`). The body tracker finds the
+closest person and their wrists. The hand tracker looks only inside the person's box, enlarged. If a two-hand sign shows
+only one hand, a second tracker looks at an enlarged cut-out around the hands. A hand that slips behind the other is remembered
+for 0.6 s. The boxes are drawn as corner marks. In a close-up with no face in view, the whole picture is used.
+
+**Letters learned again.** 20 letters (all but the vowels and V) use new samples from two signers: the ISL dictionary, and Pragya Gupta's
+lesson for the 15 where hers could be used. A try is compared with the closest signer, not their average.
+
+**How the hands meet** is a new part, `together`: where the other hand, and its first fingertip, is. D, K, P and T differ mostly
+in this. **Look-alikes:** a letter doesn't pass when another letter fits clearly better (`rivalOf`). Letters have wider ranges than
+moving signs (`TOL`), set from how much the two signers differ.
+
+**Tested** on still pictures of the two signers, played to the tracker at three sizes with tilt and dimmer light: 119 of 120
+pass (68 of 120 before; H went from 0 of 12 to 12 of 12). These are the same pictures the samples were learned from. With samples from one signer
+only, tried on single frames of the other: 68 of 72, and 52 of 64. So expect a new person to be accepted less often than 119 of 120.
+A wrong letter was accepted in about 2% of letter pairs, mostly between letters that look alike (H/M/W, P/T, L/Q, C/M).
+Not tested on a live person. H and J are checked as a held shape: the brushing or tracing movement is not checked.
 
 ## What changed on 15 Dec 2026: exact corrections, still letters, dim light
 

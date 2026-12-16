@@ -33,6 +33,7 @@
 //        "thumbpos"  where the thumb tip is against the hand      "spread"  fingers apart or together
 //        "palm"  which way the palm faces     "point"  which way the hand points
 //        "place"  where the hand is against the shoulders     "chin"  where the hand is against the chin
+//        "together"  where the two hands are against each other (touching, one above the other, ...)
 //        "move"  how far the hands move (signs that move only)
 //      These lists are a first reading of each sign (see CAMERA.md); an ISL signer should check them.
 window.SIGN_CHECKS = {
@@ -41,31 +42,31 @@ window.SIGN_CHECKS = {
   // middle, ring, little), so they have a built-in check. Other sources sign some letters differently
   // (Pragya Gupta's Delhi E, and the alphabet chart's A), so the check follows the linked video.
   "alphabet:a": { how: "rule:vowel", finger: 0, move: "still", level: "medium", notes: ["touch"] },
-  "alphabet:b": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
+  "alphabet:b": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:c": { how: "signer", move: "still", level: "high", notes: [], key: ["thumb", "index", "middle", "ring", "little", "thumbpos"] },
-  "alphabet:d": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
+  "alphabet:d": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:e": { how: "rule:vowel", finger: 1, move: "still", level: "medium", notes: ["touch"] },
-  "alphabet:f": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:g": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:h": { how: "signer", move: "moves", level: "medium", notes: ["overlap"], key: ["index", "middle", "ring", "little", "palm", "move"] },
+  "alphabet:f": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:g": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:h": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["index", "middle", "ring", "little", "point", "together"] },
   "alphabet:i": { how: "rule:vowel", finger: 2, move: "still", level: "medium", notes: ["touch"] },
-  "alphabet:j": { how: "signer", move: "moves", level: "medium", notes: ["overlap"], key: ["index", "middle", "ring", "little", "move"] },
-  "alphabet:k": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
+  "alphabet:j": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["index", "middle", "ring", "little", "together"] },
+  "alphabet:k": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:l": { how: "signer", move: "still", level: "medium", notes: [], key: ["thumb", "index", "middle", "ring", "little", "thumbpos"] },
-  "alphabet:m": { how: "signer", move: "still", level: "low", notes: ["overlap", "similar"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos"] },
-  "alphabet:n": { how: "signer", move: "still", level: "low", notes: ["overlap", "similar"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
+  "alphabet:m": { how: "signer", move: "still", level: "low", notes: ["overlap", "similar"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "together"] },
+  "alphabet:n": { how: "signer", move: "still", level: "low", notes: ["overlap", "similar"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:o": { how: "rule:vowel", finger: 3, move: "still", level: "medium", notes: ["touch"] },
-  "alphabet:p": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:q": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:r": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos"] },
-  "alphabet:s": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:t": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
+  "alphabet:p": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:q": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:r": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "together"] },
+  "alphabet:s": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:t": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:u": { how: "rule:vowel", finger: 4, move: "still", level: "medium", notes: ["touch"] },
   "alphabet:v": { how: "rule:count", n: 2, move: "still", level: "high", notes: [] },
-  "alphabet:w": { how: "signer", move: "still", level: "low", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:x": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:y": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm"] },
-  "alphabet:z": { how: "signer", move: "moves", level: "medium", notes: [], key: ["index", "middle", "ring", "little", "move"] },
+  "alphabet:w": { how: "signer", move: "still", level: "low", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:x": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:y": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
+  "alphabet:z": { how: "signer", move: "still", level: "medium", notes: [], key: ["index", "middle", "ring", "little", "together"] },
 
   // Numbers (one hand), as in the ISL dictionary number video. 10 has two forms there, so a signer teaches it.
   "numbers:1": { how: "rule:count", n: 1, move: "still", level: "high", notes: [] },
