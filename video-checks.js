@@ -5,6 +5,12 @@
 //   "<topic>:<file name>": "who checked it and when",
 // Lines that start with "Chosen" are reference videos picked from YouTube, not checked by a signer
 // for this site; the page labels them "Reference video from YouTube".
+// Lines that start with "Traced" are cartoon videos whose every movement is traced (MediaPipe tracking)
+// from a real signer's video; the page labels them "Cartoon of a real signer". They are not AI-generated,
+// but they still need a fluent ISL signer's check before the line can say "Checked by".
+// Lines that start with "AI" are AI-generated videos; the page labels them "AI video, not checked yet".
+// They were made to match a real signer's hand shape, but AI can get fingers wrong: a fluent ISL signer
+// must check them, and the owner's rule is still that sign videos should come from real signers.
 window.VIDEO_CHECKED = {
   "alphabet:a": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:b": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
@@ -22,7 +28,7 @@ window.VIDEO_CHECKED = {
   "alphabet:n": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:o": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:p": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
-  "alphabet:q": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
+  "alphabet:q": "AI video made with Google Gemini (Veo) on 16 Dec 2026, from a photo that copies the hand shape in SignAble's ISL alphabet video (letter Q). Not yet checked by an ISL signer",
   "alphabet:r": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:s": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",
   "alphabet:t": "Chosen by Ramnath S (ISL dictionary, RKMVU-CBE), 19 Nov 2026",

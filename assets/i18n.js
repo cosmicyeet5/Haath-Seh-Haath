@@ -738,3 +738,34 @@ Object.assign(window.STRINGS.mr, {
   prefMotionLess: "कमी",
   prefReset: "पूर्वीसारखे करा"
 });
+
+// Promise to parents, shown on the sign-in page and the home page.
+Object.assign(window.STRINGS.en, {
+  promise: "Free for every family. Your camera video never leaves your phone or computer."
+});
+Object.assign(window.STRINGS.hi, {
+  promise: "हर परिवार के लिए मुफ़्त। आपके कैमरे का वीडियो कभी भी आपके फ़ोन या कंप्यूटर से बाहर नहीं जाता।"
+});
+Object.assign(window.STRINGS.mr, {
+  promise: "प्रत्येक कुटुंबासाठी मोफत. तुमच्या कॅमेऱ्याचा व्हिडिओ कधीही तुमच्या फोन किंवा कॉम्प्युटरच्या बाहेर जात नाही."
+});
+
+// Redesign (Dec 2026): the account menu and the new colour name.
+Object.assign(window.STRINGS.en, {
+  account: "Your account",
+  vidTraced: "Cartoon of a real signer",
+  vidAI: "AI video · not checked yet",
+  prefAccent_indigo: "Pink-purple"
+});
+Object.assign(window.STRINGS.hi, {
+  account: "आपका खाता",
+  vidTraced: "असली साइनर का कार्टून",
+  vidAI: "AI वीडियो · अभी जाँचा नहीं गया",
+  prefAccent_indigo: "गुलाबी-बैंगनी"
+});
+Object.assign(window.STRINGS.mr, {
+  account: "तुमचे खाते",
+  vidTraced: "खऱ्या साइनरचे कार्टून",
+  vidAI: "AI व्हिडिओ · अजून तपासलेला नाही",
+  prefAccent_indigo: "गुलाबी-जांभळा"
+});
