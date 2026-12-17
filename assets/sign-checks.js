@@ -8,6 +8,8 @@
 //               (open the site with ?signer=1). Until then the sign is in practice mode:
 //               the camera is a mirror and a grown-up checks.
 // A sign with signer samples always uses them, even if it also has a built-in rule.
+// The vowels, V and the numbers have both: the samples score the whole hand, and the rule adds what must be exact
+// (`finger`: which fingertip is touched, `n`: which fingers are up) and the hint for it.
 //
 // level: how far a camera check can be trusted once it is switched on.
 //   "high"    one clear hand shape. The camera is good at this.
@@ -68,7 +70,8 @@ window.SIGN_CHECKS = {
   "alphabet:y": { how: "signer", move: "still", level: "medium", notes: ["overlap"], key: ["thumb", "index", "middle", "ring", "little", "thumbpos", "palm", "together"] },
   "alphabet:z": { how: "signer", move: "still", level: "medium", notes: [], key: ["index", "middle", "ring", "little", "together"] },
 
-  // Numbers (one hand), as in the ISL dictionary number video. 10 has two forms there, so a signer teaches it.
+  // Numbers (one hand), as in the ISL dictionary number video. 10 passes as two open hands, or as a 1
+  // and then a 0 with one hand (`steps`).
   "numbers:1": { how: "rule:count", n: 1, move: "still", level: "high", notes: [] },
   "numbers:2": { how: "rule:count", n: 2, move: "still", level: "high", notes: [] },
   "numbers:3": { how: "rule:count", n: 3, move: "still", level: "high", notes: [] },
@@ -78,7 +81,9 @@ window.SIGN_CHECKS = {
   "numbers:7": { how: "rule:count", n: 7, move: "still", level: "high", notes: [] },
   "numbers:8": { how: "rule:count", n: 8, move: "still", level: "high", notes: [] },
   "numbers:9": { how: "rule:count", n: 9, move: "still", level: "high", notes: [] },
-  "numbers:10": { how: "signer", level: "medium", notes: [], key: ["thumb", "index", "middle", "ring", "little"] },
+  "numbers:10": { how: "signer", n: 10, move: "still", steps: ["numbers:1", "numbers:10-zero"], level: "medium", notes: [], key: ["thumb", "index", "middle", "ring", "little"] },
+  // The 0 that follows the 1 when 10 is made with one hand. Not a sign page of its own.
+  "numbers:10-zero": { how: "signer", ring: true, move: "still", level: "medium", notes: [], key: ["thumb", "index", "thumbpos"] },
 
   // Family (most are signed at the face: nose for women, moustache for men)
   "family:mother": { how: "signer", level: "medium", notes: ["similar"], key: ["index", "chin"] },

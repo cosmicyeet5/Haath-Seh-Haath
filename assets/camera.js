@@ -71,6 +71,23 @@
     return out;
   }
 
+  // Which fingers are up, for the numbers. Measured on three ISL signers (17 Dec 2026): a raised finger bends less than
+  // about 65 degrees over its three joints and a folded one more than 85, and the thumb is out when its tip is far from
+  // the little finger's knuckle. In between (0.5) the skeleton comparison decides.
+  function countStates(h) {
+    const W = h.world, palm = dist(W[0], W[9]) || 1;
+    const across = dist(W[4], W[17]) / palm;
+    const near = Math.min(...[6, 7, 8, 10, 11, 12, 14, 15, 16, 18, 19, 20].map(i => dist(W[4], W[i]))) / palm;
+    const out = [near < 0.28 || across < 0.78 ? 0 : across > 0.98 || near > 0.48 ? 1 : 0.5];
+    for (let f = 1; f < 5; f++) {
+      const [m, p, d, t] = FINGERS[f];
+      const a = sub(W[m], W[0]), b = sub(W[p], W[m]), c = sub(W[d], W[p]), e = sub(W[t], W[d]);
+      const bend = (angle(a, b) + angle(b, c) + angle(c, e)) * 180 / Math.PI;
+      out.push(bend < 66 ? 1 : bend > 85 ? 0 : 0.5);
+    }
+    return out;
+  }
+
   // ---------- Hand features from the whole skeleton ----------
   // MediaPipe gives 21 points per hand: the wrist (0) and 4 per finger and thumb. Every point is used.
   // One hand becomes 35 numbers (F2 says where each part is):
@@ -244,30 +261,33 @@
   // plus each joint's score (for the debug colours) and what is off (for the hint).
   function scoreHand(x, st) {
     const SOFT = st.tol.soft;
-    const parts = {}, joints = new Array(15).fill(null), info = {};
+    const parts = {}, joints = new Array(15).fill(null), info = {}, far = {};
+    // How far off a part is, as a share of what is allowed (0 = exactly the sample's middle). Unlike the score it keeps
+    // telling near from nearer inside the range, which is what separates look-alike signs (see rivalOf).
+    const gap = (off, half, margin) => Math.min(1.5, off / (half + margin));
     for (let f = 0; f < 5; f++) {
-      const sc = [], over = [];
+      const sc = [], over = [], fr = [];
       for (let k = 0; k < 3; k++) {
         const i = 3 * f + k, r = st.num[i];
         if (!r || x[i] == null) continue;
         const off = Math.abs(x[i] - r.m), s1 = soft(off, r.h, SOFT.j);
-        joints[i] = s1; sc.push(s1); over.push({ diff: x[i] - r.m, h: r.h, want: r.m });
+        joints[i] = s1; sc.push(s1); fr.push(gap(off, r.h, SOFT.j)); over.push({ diff: x[i] - r.m, h: r.h, want: r.m });
       }
-      if (sc.length) { parts[PART_NAMES[f]] = mean(sc); info[PART_NAMES[f]] = over; }
+      if (sc.length) { far[PART_NAMES[f]] = mean(fr); parts[PART_NAMES[f]] = mean(sc); info[PART_NAMES[f]] = over; }
     }
     const th = [];
-    for (let i = 15; i < 18; i++) { const r = st.num[i]; if (r && x[i] != null) th.push({ i, s: soft(Math.abs(x[i] - r.m), r.h, SOFT.th), diff: x[i] - r.m, want: r.m }); }
-    if (th.length) { parts.thumbpos = mean(th.map(t => t.s)); info.thumbpos = th; }
+    for (let i = 15; i < 18; i++) { const r = st.num[i]; if (r && x[i] != null) th.push({ i, g: gap(Math.abs(x[i] - r.m), r.h, SOFT.th), s: soft(Math.abs(x[i] - r.m), r.h, SOFT.th), diff: x[i] - r.m, want: r.m }); }
+    if (th.length) { far.thumbpos = mean(th.map(t => t.g)); parts.thumbpos = mean(th.map(t => t.s)); info.thumbpos = th; }
     const sp = [];
     for (let i = 18; i < 22; i++) { const r = st.num[i]; if (r && x[i] != null) sp.push({ s: soft(Math.abs(x[i] - r.m), r.h, SOFT.sp), diff: x[i] - r.m }); }
     if (sp.length) { parts.spread = mean(sp.map(t => t.s)); info.spread = mean(sp.map(t => t.diff)); }
     if (st.n && x[F2.n] != null) {
       const a = deg(angle(x.slice(F2.n, F2.n + 3), st.n.v));
-      parts.palm = soft(a, st.n.h, SOFT.turn); info.palm = { a, want: st.n.v, now: x.slice(F2.n, F2.n + 3) };
+      far.palm = gap(a, st.n.h, SOFT.turn); parts.palm = soft(a, st.n.h, SOFT.turn); info.palm = { a, want: st.n.v, now: x.slice(F2.n, F2.n + 3) };
     }
     if (st.d && x[F2.d] != null) {
       const a = deg(angle([x[F2.d], x[F2.d + 1], 0], [st.d.v[0], st.d.v[1], 0]));
-      parts.point = soft(a, st.d.h, SOFT.turn); info.point = { a, want: st.d.v };
+      far.point = gap(a, st.d.h, SOFT.turn); parts.point = soft(a, st.d.h, SOFT.turn); info.point = { a, want: st.d.v };
     }
     if (st.pos && x[POS] != null) {
       const off = Math.hypot(x[POS] - st.pos.v[0], x[POS + 1] - st.pos.v[1]);
@@ -279,11 +299,16 @@
     }
     if (st.to && x[F2.to] != null) {
       const now = [x[F2.to], x[F2.to + 1]], off = Math.hypot(now[0] - st.to.v[0], now[1] - st.to.v[1]);
-      parts.together = soft(off, st.to.h, SOFT.to); info.together = { now, want: st.to.v };
+      far.together = gap(off, st.to.h, SOFT.to); parts.together = soft(off, st.to.h, SOFT.to); info.together = { now, want: st.to.v };
       // Which part of one hand meets the other (K, P, T and D differ mostly in this).
-      if (st.tip && x[F2.tip] != null) parts.together = (parts.together + soft(Math.hypot(x[F2.tip] - st.tip.v[0], x[F2.tip + 1] - st.tip.v[1]), st.tip.h, SOFT.to)) / 2;
+      if (st.tip && x[F2.tip] != null) {
+        const o2 = Math.hypot(x[F2.tip] - st.tip.v[0], x[F2.tip + 1] - st.tip.v[1]);
+        far.together = (far.together + gap(o2, st.tip.h, SOFT.to)) / 2;
+        parts.together = (parts.together + soft(o2, st.tip.h, SOFT.to)) / 2;
+      }
     }
-    return { parts, joints, info };
+    const fv = Object.values(far);
+    return { parts, joints, info, far: fv.length ? mean(fv) : 1 };
   }
 
   // Key parts of a sign (assets/sign-checks.js, "key"). Without a list: the shape of every finger and the thumb.
@@ -406,7 +431,7 @@
       const r = [0, 1].map(k => { const o = scoreFrame([feats[k]], mframe, keys, sides && [sides[k]]); o.hands.forEach(h => { h.k = k; }); return o; });
       return r[0].score >= r[1].score ? r[0] : r[1];
     }
-    if (want === 2 && feats.length === 1 && covered) {
+    if (want === 2 && feats.length === 1 && covered && keys.includes("together")) {
       const r = mframe.map(st => st && scoreFrame(feats, [st], keys, sides)).filter(Boolean).sort((a, b) => b.score - a.score)[0];
       if (r) return Object.assign(r, { ok: r.ok && r.score >= COVERED_PASS, covered: true });
     }
@@ -421,7 +446,7 @@
         if (v.length) parts[p] = mean(v);
       }
       const v = verdictOf(parts, keys);
-      if (!best || v.score > best.score) best = Object.assign(v, { parts, hands });
+      if (!best || v.score > best.score) best = Object.assign(v, { parts, hands, far: hands.length ? mean(hands.map(h => h.far)) : 1 });
     }
     return best;
   }
@@ -436,7 +461,40 @@
       const r = scoreFrame(f, mf, keys, sides, fr.covered);
       if (!best || r.score > best.score) best = r;
     }
+    const chk = (window.SIGN_CHECKS || {})[key] || {};
+    // Two-hand letters: the hands have to meet the way the signers' do. Two right hand shapes far apart are not the letter.
+    if (best.ok && best.parts.together != null && keys.includes("together") && best.parts.together < 0.25) { best.ok = false; best.weakKey = ["together"].concat(best.weakKey.filter(p => p !== "together")); }
+    // Vowels: the hand shapes are nearly the same, and the fingertip that is touched is what tells them apart.
+    if (chk.finger != null && best.parts.hands == null) {
+      const t = best.touch = touchOf(fr, chk);
+      if (!t.ok) { best.ok = false; best.score = Math.min(best.score, TOUCH_MISS); }
+    }
+    // The 0 of a one-hand 10: the thumb and first fingertip meet. In the signers' 0 they are within 0.4 of a palm; in a 1
+    // or an open hand they are further than 0.65 apart.
+    if (chk.ring && best.hands.length) {
+      const W = fr.hands[best.hands[0].k].world;
+      if (dist(W[4], W[8]) / (dist(W[0], W[9]) || 1) > 0.5) { best.ok = false; best.score = Math.min(best.score, TOUCH_MISS); }
+    }
+    // Numbers: which fingers are up decides. A hand at another angle than the signers' still counts, if the rest is close.
+    // And one finger that is clearly up or clearly folded against the number makes it another number.
+    if (chk.n && COUNT_SETS[chk.n] && best.hands.length) {
+      let fit = true, clash = false;
+      for (const b of best.hands) {
+        const h = fr.hands[b.k]; if (!h) continue;
+        const st = h.states || (h.states = countStates(h));
+        if (!COUNT_SETS[chk.n].some(set => fits(st, set))) fit = false;
+        if (COUNT_SETS[chk.n].every(set => set.some((want, i) => Math.abs(st[i] - want) === 1))) clash = true;
+      }
+      if (clash) { best.ok = false; best.score = Math.min(best.score, TOUCH_MISS); }
+      else if (!best.ok && fit && best.score >= COUNT_FLOOR) best.ok = true;
+    }
     return best;
+  }
+  const TOUCH_MISS = 0.6, COUNT_FLOOR = 0.6;
+  // Worked out once per frame and finger, however many letters the frame is compared with.
+  function touchOf(fr, chk) {
+    const c = fr.touch || (fr.touch = {});
+    return c[chk.finger] || (c[chk.finger] = RULES.vowel(fr, chk));
   }
 
   // A recorded try at a moving sign: line it up with the model, score every frame, then average each part.
@@ -566,17 +624,27 @@
   }
 
   // Another still sign of the topic that this pose fits clearly better (by more than RIVAL), or null.
-  // One-hand signs are not rivals of a two-hand sign: one of the two hands often looks like one of them.
+  // One-hand signs are not rivals of a two-hand sign, because one of the two hands often looks like one of them,
+  // unless the other hand is well below and so probably resting.
   const RIVAL = 0.06;
+  let NEARER = 0.75;
   function rivalOf(key, mine, fr, topicKeys, all, margin) {
     const hands = modelOf(key, all[key]).hands;
     let other = null;
+    // The other hand resting low (or lying across the body) while one hand signs is not a two-hand sign.
+    const drop = fr.hands.length === 2 ? Math.abs(palmMid(fr.hands[0])[1] - palmMid(fr.hands[1])[1]) / Math.max(handSize(fr.hands[0]), handSize(fr.hands[1])) : 0;
+    const resting = drop > 1.5, apart = drop > 1.3;
+    // With one hand in view and the other taken to be hidden (covered), a one-hand sign that fits as well is the likelier one.
     for (const k of topicKeys) {
       if (k === key || !all[k]) continue;
       const m = modelOf(k, all[k]);
-      if (!m.still || m.hands < hands) continue;
+      if (!m.still || (m.hands < hands && !apart && !mine.covered) || (m.hands > hands && resting)) continue;
       const r = judgeStillFrame(k, m, fr);
-      if (r.ok && r.score > mine.score + margin && (!other || r.score > other.score)) other = { key: k, score: r.score };
+      if (r.covered && m.hands > hands) continue;   // only one hand is seen, and one is what this sign needs
+      // Two hands that make a two-hand sign are that sign, even if one of them alone fits a one-hand sign.
+      // One that scores about the same wins only if it is much nearer in every detail (far).
+      const nearer = m.hands >= hands && r.score > mine.score - 0.12 && r.far < mine.far * NEARER && mine.far - r.far > 0.04;
+      if (r.ok && (nearer || r.score > mine.score + (m.hands > hands || (mine.covered && m.hands < hands) ? -0.05 : margin)) && (!other || r.score > other.score)) other = { key: k, score: r.score };
     }
     return other && other.key;
   }
@@ -594,7 +662,8 @@
     6: [[1, 0, 0, 0, 0]],
     7: [[1, 1, 0, 0, 0]],
     8: [[1, 1, 1, 0, 0]],
-    9: [[1, 1, 1, 1, 0]]
+    9: [[1, 1, 1, 1, 0]],
+    10: [[1, 1, 1, 1, 1]]   // both hands
   };
   // A thumb we're not sure about may count as folded, never as out (so an open hand isn't taken for 4).
   const fits = (st, set) => set.every((want, i) => st[i] === want || (i === 0 && want === 0 && st[i] === 0.5));
@@ -603,7 +672,7 @@
       const L = T();
       if (!fr.hands.length) return { ok: false, hint: L.camShowHands };
       const sets = COUNT_SETS[chk.n];
-      const states = fr.hands.map(fingerStates);
+      const states = fr.hands.map(countStates);
       if (states.some(st => sets.some(set => fits(st, set)))) return { ok: true };
       // Say which fingers to put up or fold down, and ring them on the picture.
       // Compare with the closest allowed shape; a thumb we're not sure about isn't mentioned.
@@ -620,8 +689,9 @@
       if (best.up.length) parts.push(fill(L.camFixPutUp, { f: listOf(best.up.map(i => L.camFingerList[i])) }));
       if (best.down.length) parts.push(fill(L.camFixFold, { f: listOf(best.down.map(i => L.camFingerList[i])) }));
       if (!parts.length) return { ok: false, hint: chk.n > 5 ? L["camShape" + chk.n] : L.camWhichFingers };
-      // Counting still helps young children: "I can see 3 fingers. Show 2." comes first when the count is off.
-      const count = chk.n <= 5 && seen !== chk.n ? fill(seen === 1 ? L.camSeeOne : L.camSeeN, { a: seen, b: chk.n }) + " " : "";
+      // Counting still helps young children: "I can see 3 fingers. Show 2." comes first when the count is off
+      // and every finger is clearly up or down.
+      const count = chk.n <= 5 && seen !== chk.n && !st.includes(0.5) ? fill(seen === 1 ? L.camSeeOne : L.camSeeN, { a: seen, b: chk.n }) + " " : "";
       return { ok: false, hint: count + parts.join(" "), marks };
     },
     thumbsup(fr) {
@@ -661,7 +731,10 @@
         // The touching point can be the index fingertip or the pad just below it.
         for (const pt of [8, 7]) {
           const d = TIPS.map(t => dist2(p.img[pt], b.img[t]) / size);
-          const k = d.indexOf(Math.min(...d));
+          // The thumb tip rests next to the middle and ring fingertips in an open, curved hand, so it doesn't count
+          // as the touched one for E, I, O and U.
+          const pool = chk.finger ? d.map((x, i) => i ? x : 9) : d;
+          const k = pool.indexOf(Math.min(...pool));
           const open = openness(st[bi]);
           // Prefer the open hand as the base; then the closest touch.
           const score = d[chk.finger] - (open >= 3 ? 3 : 0);
@@ -675,7 +748,7 @@
       if (!best.tipOut) return { ok: false, hint: target, mark };
       const dt = best.d[chk.finger], dmin = best.d[best.k];
       // Right finger if it is the closest tip, or nearly as close (fingertips sit close together).
-      if (dt < 0.6 && dt <= dmin * 1.3 + 0.05) return { ok: true, mark };
+      if (dt < 0.6 && dt <= dmin * 1.3 + 0.05 && (chk.finger || Math.min(...best.d.slice(1)) > 0.45)) return { ok: true, mark };
       return { ok: false, hint: target, mark };
     }
   };
@@ -868,7 +941,7 @@
     slot.innerHTML = panelHtml(opts, mode);
     const q = sel => slot.querySelector(sel);
     ui = { slot, opts, mode, video: q(".camvid"), canvas: q(".camdraw"), state: q(".camstate"), hint: q(".camhint"), big: q(".cambig"), rec: q(".camrec"), wait: q(".camwait"), light: q(".camlight"), list: q(".camlist") };
-    Object.assign(S, { mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
+    Object.assign(S, { steps: null, mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
     slot.querySelector(".cam").addEventListener("click", onClick);
     const L = T();
     say(L.camLoading, "");
@@ -923,10 +996,17 @@
   // (low contrast), each frame is brightened and stretched before the hand tracker sees it.
   // The learner sees their normal camera picture; only the tracker gets the brightened copy.
   const light = { at: 0, lut: null, level: "ok", work: null, small: null, used: 0 };
+  // Drawing the camera straight into a canvas that is read back keeps a copy of every frame in memory for a while
+  // (about 3 MB a second in Chrome). A VideoFrame can be let go at once.
+  function drawFrame(g, v, w, h) {
+    let f = null;
+    if (window.VideoFrame && v instanceof HTMLVideoElement) { try { f = new VideoFrame(v); } catch (e) { /* draw the video itself */ } }
+    try { g.drawImage(f || v, 0, 0, w, h); } finally { if (f) f.close(); }
+  }
   function measureLight(v) {
     if (!light.small) { light.small = document.createElement("canvas"); light.small.width = 64; light.small.height = 48; }
     const g = light.small.getContext("2d", { willReadFrequently: true });
-    g.drawImage(v, 0, 0, 64, 48);
+    drawFrame(g, v, 64, 48);
     const d = g.getImageData(0, 0, 64, 48).data, hist = new Array(256).fill(0);
     let sum = 0, mid = 0, midN = 0, edge = 0, edgeN = 0;
     for (let i = 0, p = 0; i < d.length; i += 4, p++) {
@@ -954,7 +1034,7 @@
     const c = light.work;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(v, 0, 0, w, h);
+    drawFrame(g, v, w, h);
     const img = g.getImageData(0, 0, w, h), d = img.data, lut = light.lut;
     for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
     g.putImageData(img, 0, 0);
@@ -1053,8 +1133,10 @@
     });
   }
   // The same hand found twice (nearly the same 21 points) counts once.
+  // The tracker sometimes reports one hand twice, a little apart. In the signers' frames two real hands, even touching, are
+  // at least 0.56 of a hand apart on average over the 21 points; doubles are at most 0.5.
   function addNew(list, more) {
-    for (const h of more) if (!list.some(o => meanGap(o.img, h.img) < 0.25 * Math.max(handSize(o), handSize(h)))) list.push(h);
+    for (const h of more) if (!list.some(o => meanGap(o.img, h.img) < 0.48 * (handSize(o) + handSize(h)) / 2)) list.push(h);
     return list;
   }
   // Keep only the learner's hands: near their shoulders, about the right size for them, and at the end of one of their arms.
@@ -1120,21 +1202,26 @@
   // Are both of the learner's hands up (not hanging at their side)?
   const raised = (body, p) => p && (p[1] - body.m[1]) / body.sw < 1.9;
   // The box for the close look: around both hands when they are near each other, or around the one that is missing.
+  // Hands that touch are found at one size of the box and missed at another, so it changes size until a look finds both.
+  const ZOOMS = [1.7, 1.2, 2.3];
+  let zoomAt = 0;
   function closeBox(hands, body, aspect) {
+    const z = ZOOMS[zoomAt];
     if (body && body.palms.every(p => raised(body, p))) {
       const [a, b] = body.palms, gap = dist2(a, b);
-      if (gap < body.sw * 1.1) return squareAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, gap / 2 + body.sw * 0.62, aspect);
+      if (gap < body.sw * 1.1) return squareAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (gap / 2 + body.sw * 0.5) * z, aspect);
       const miss = !hands.length ? a : dist2(a, palmMid(hands[0])) > dist2(b, palmMid(hands[0])) ? a : b;
-      return squareAt(miss[0], miss[1], body.sw * 0.6, aspect);
+      return squareAt(miss[0], miss[1], body.sw * 0.5 * z, aspect);
     }
     // No body in view (a close-up of the hands), or a wrist out of sight: look around the hand that was found.
-    if (hands.length === 1 && (!body || body.palms.some(p => !p))) { const c = palmMid(hands[0]); return squareAt(c[0], c[1], handSize(hands[0]) * 2.4, aspect); }
+    if (hands.length === 1 && (!body || body.palms.some(p => !p))) { const c = palmMid(hands[0]); return squareAt(c[0], c[1], handSize(hands[0]) * 2.4 * z, aspect); }
     return null;
   }
   let closeAt = 0, handsAt = 0;
   // Does the open sign need two hands? Then a missing one is worth a second look.
+  let noPanelTwo = true;   // used by tests, which run without a panel
   function wantsTwo() {
-    if (!ui) return true;
+    if (!ui) return noPanelTwo;
     if (ui.mode.kind === "template") return ui.mode.model.hands === 2;
     if (ui.mode.kind === "rule") return ui.mode.rule === "vowel";
     return false;
@@ -1174,13 +1261,15 @@
       const ch = m.closeHands(), cb = ch && ts - closeAt > 80 ? closeBox(hands, body, aspect) : null;
       if (cb) {
         closeAt = ts; looked = true;
+        const had = hands.length;
         try { addNew(hands, ownHands(handsFrom(ch.detect(cutOut("close", src, cb, 384, aspect)), cb, aspect), body)); } catch (e) { /* keep what was found */ }
+        if (hands.length < 2 || hands.length === had) zoomAt = (zoomAt + 1) % ZOOMS.length;
       }
     }
     hands = smoothHands(hands.slice(0, 2), ts);
     if (hands.length) handsAt = ts;
     // One hand found, but the body shows both hands up and together: the other one is hidden behind it.
-    const covered = hands.length === 1 && !!body && body.palms.every(p => raised(body, p)) && dist2(body.palms[0], body.palms[1]) < body.sw * 0.8;
+    const covered = hands.length === 1 && !!body && body.palms.every(p => raised(body, p)) && dist2(body.palms[0], body.palms[1]) < body.sw * 0.55;
     return { t: ts, hands, body, person: body ? body.person : null, covered, looked };
   }
 
@@ -1320,6 +1409,11 @@
     const res = judgeStillFrame(key, m, fr);
     const all = ui.all || (ui.all = allTemplates()), rival = res.score > 0.4 ? rivalOf(key, res, fr, ui.opts.topicKeys || [], all, RIVAL) : null;
     if (rival) res.ok = false;
+    const chk = (window.SIGN_CHECKS || {})[key] || {};
+    S.mark = res.touch && res.touch.mark ? { x: res.touch.mark.x, y: res.touch.mark.y, ok: res.touch.ok } : null;
+    S.marks = null;
+    // A sign that can also be made as two shapes, one after the other (10 as a 1 and then a 0).
+    if (chk.steps && !res.ok && stepsDone(fr, chk.steps, all)) return success();
     // Hands moving a lot (more than a third of a shoulder width in 0.3 s) isn't a held sign.
     S.track = (S.track || []).filter(p => fr.t - p.t < 300); if (fr.hands[0]) S.track.push({ t: fr.t, x: fr.hands[0].img[9][0], y: fr.hands[0].img[9][1] });
     const sw = fr.body ? fr.body.sw : 0.25, tr = S.track, moved = tr.length > 1 && Math.hypot(tr[tr.length - 1].x - tr[0].x, tr[tr.length - 1].y - tr[0].y) / sw > 0.35;
@@ -1342,10 +1436,33 @@
     S.ruleOkSince = 0;
     const other = rival && judgeStillFrame(rival, modelOf(rival, all[rival]), fr).score >= 0.82 ? rival : null;   // name it only when it is clear
     const worst = moved ? null : worstPart(res, keyParts(key));
-    const h = moved ? { text: L.camFixStill } : res.covered ? { text: L.camCovered } : worst ? hintFor(worst, res, m) : null;
+    // Vowels and numbers have their own, more exact hints: which fingertip to touch, or which fingers to put up.
+    let own = null;
+    if (!moved && res.touch && !res.touch.ok) own = { text: res.touch.hint };
+    else if (!moved && chk.n && COUNT_SETS[chk.n] && m.hands === 1) {
+      const c = RULES.count({ hands: [fr.hands[res.hands.length ? res.hands[0].k : 0]] }, chk);
+      if (!c.ok) { own = { text: c.hint }; S.marks = c.marks && c.marks.length ? c.marks : null; }
+    }
+    const h = moved ? { text: L.camFixStill } : own || (res.covered ? { text: L.camCovered } : worst ? hintFor(worst, res, m) : null);
     S.fix = h && (h.fingers || h.target || h.part === "palm" || h.part === "point") ? Object.assign({}, h, { until: fr.t + 1500 }) : null;
     const w = other && (ui.opts.wordOf ? ui.opts.wordOf(other) : other);
     pushHint(fr.t, (w ? fill(L.camLooksLike, { w }) + " " : "") + (h ? h.text : L.camReadyRule));
+  }
+  // Two shapes, one after the other: each is held for a moment (3 frames), the second within 3 seconds of the first.
+  function stepsDone(fr, steps, all) {
+    const st = S.steps || (S.steps = { i: 0, n: 0, at: 0 });
+    if (st.i && fr.t - st.at > 3000) { st.i = 0; st.n = 0; }
+    const k = steps[st.i];
+    if (!all[k] || !judgeStillFrame(k, modelOf(k, all[k]), fr).ok) {
+      if (st.i && judgeStillFrame(steps[st.i - 1], modelOf(steps[st.i - 1], all[steps[st.i - 1]]), fr).ok) st.at = fr.t;
+      st.n = 0; return false;
+    }
+    st.at = fr.t;
+    if (++st.n < 3) return false;
+    st.n = 0; st.i++;
+    if (st.i < steps.length) return false;
+    S.steps = null;
+    return true;
   }
   // ?debug=1: score the current frame against the sign (the closest frame of a moving sign) for the colours.
   function debugFrame(fr) {
@@ -1629,6 +1746,6 @@ ${lines.join(",\n")}
     open, stop, pictureFor, preload,
     supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
     // For tests and the audit: pure functions with no camera.
-    _test: { fingerStates, handFeatures, fromOld, RULES, prepare, buildTemplate, modelOf, scoreFrame, scoreHand, verdictOf, judgeStillFrame, judgeMoving, worstPart, hintFor, keyParts, modeFor, loadModels, allTemplates, motionOf, detect, light, PASS, TOL, frameFeatures, smoothHands, handsFrom, addNew, ownHands, cutOut, clearTracks: () => { tracks = []; lastPose = null; lastPoseRun = 0; closeAt = 0; view = WHOLE; } }
+    _test: { rivalOf, setTwo: v => { noPanelTwo = v; }, setNearer: v => { NEARER = v; }, stepsDone, S, fingerStates, handFeatures, fromOld, RULES, prepare, buildTemplate, modelOf, scoreFrame, scoreHand, verdictOf, judgeStillFrame, judgeMoving, worstPart, hintFor, keyParts, modeFor, loadModels, allTemplates, motionOf, detect, light, PASS, TOL, frameFeatures, smoothHands, handsFrom, addNew, ownHands, cutOut, clearTracks: () => { tracks = []; lastPose = null; lastPoseRun = 0; closeAt = 0; zoomAt = 0; view = WHOLE; } }
   };
 })();

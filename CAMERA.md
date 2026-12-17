@@ -16,27 +16,27 @@ feature doesn't depend on any outside service.
 
 | Way | What happens | Signs |
 |---|---|---|
-| **Built-in check** | A rule written for the sign runs live. Hold the sign still for about half a second. | Vowels A E I O U, letter V, numbers 1 to 9, "good" (16 signs) |
+| **Built-in check** | A rule written for the sign runs live. Hold the sign still for about half a second. | "good" on its own; an extra check on the vowels, V and 1 to 9 |
 | **Taught by a signer** | An ISL signer records the sign 3 or more times with **Teach the camera**. The learner presses Start, signs, and puts their hands down. Their movement is compared with the signer's samples. | All other signs, once taught |
 | **Practice mode** | The camera is a mirror, with the sign's video or picture in the corner. A grown-up checks. | Signs not taught yet |
 
 A sign taught by a signer always uses the signer's samples, even if it also has a built-in check. So if your
 signer signs "3" or "good" differently, they can simply teach it and their version wins.
 
-**Today, 50 of the 60 signs are checked by the camera.** 16 use a built-in check, and 34 were learned from the
-ISL dictionary channel's own clips (RKMVU-CBE, youtube.com/@isldictionary): consonants B to Z (learned again on 16 Dec, see below), number 10, mother,
+**Today, 50 of the 60 signs are checked by the camera.** "Good" uses a built-in check, the 26 letters and
+10 numbers were learned from lesson videos (17 Dec, see below), and 13 from the ISL dictionary channel's clips (RKMVU-CBE, youtube.com/@isldictionary): mother,
 father, baby, brother, sister, grandmother, grandfather, family, friend, love, thank you, sorry and wait.
 The other 10 (uncle, aunt, hello, bye, please, yes, no, good morning, good night, how are you) have no dictionary
 clip, so they stay in practice mode until a signer teaches them.
 The learned checks have not yet been tried by a real person. If one says "no" to a correct sign or "yes" to a wrong
 one, a signer can re-teach it with **Teach the camera**; their samples then win on that device.
-Known weak spots: S and baby are still loose. These may reject correct signing because even the dictionary's own
-samples vary more than the allowed limit: S, baby, brother, sister, mother, grandmother, grandfather, family, love,
-friend, wait. D, F, G, H, J, P and S rest on only 2 samples each. Have a signer test these first.
+Known weak spots: baby is still loose. These may reject correct signing because even the dictionary's own
+samples vary more than the allowed limit: baby, brother, sister, mother, grandmother, grandfather, family, love,
+friend, wait. Have a signer test these first.
 This is on purpose, for the same reason videos wait for a signer's approval: I can't be sure how every ISL sign
 is formed in your region, and a checker that says "right" to a wrong sign would teach children the wrong sign.
 
-### How the 34 signs were learned from the videos
+### How the family and greeting signs were learned from the videos
 `tools/learn-from-videos.html` plays each sign's dictionary clip in the browser, watches it with the same hand
 tracker, and saves several samples per sign (both performances in each word video, several passes for letters).
 `node tools/recalibrate.js sign-templates.js > new.js` then drops odd samples and sets how strict each sign is,
@@ -102,6 +102,35 @@ Tested on the stored samples (each sample checked against a model made from the 
 (the same as the old comparison), and 4 of 476 tries with a different sign's sample accepted (H and J taken for R, T for S,
 D for T; S was already a known weak spot). With every joint of the try shifted by about 10 degrees, as
 for a different person's hand, 94 of 106 are still accepted (and 5 of 476 wrong ones).
+
+## What changed on 17 Dec 2026: every letter and number on the new checking
+
+**All 26 letters and 1 to 10** now use full-skeleton samples, from up to three signers each: the ISL dictionary,
+Pragya Gupta's lessons, the PM e-Vidya ISL alphabet video (letters) and CADRRE's numbers lesson (numbers). Only signers who
+make a sign the way the video on our page does are used. Sources sign some letters differently (PM e-Vidya's A, E, O and U,
+Pragya Gupta's vowels, 6, 7 and 9), and those forms are not accepted.
+
+* **Vowels:** the pointing finger must also touch the right fingertip.
+* **Numbers and V:** a finger clearly up or folded against the number fails it (`countStates`, `COUNT_SETS`).
+* **10** passes as two open hands, or as a 1 and then a 0 within 3 seconds (`steps`).
+* **Look-alikes:** another letter wins when the hand is clearly nearer to its samples, not only when it scores higher.
+  A resting second hand no longer counts as part of a two-hand sign.
+* **Touching hands:** the close look changes its zoom (`ZOOMS`) until both hands are found.
+
+**Tested** on still pictures of the signers, not on live people:
+
+* Same signers the samples came from: 940 of 945 frames of the right sign accepted, 20 of 18,585 wrong pairs accepted.
+* Letters with the signer left out of the samples: 149 of 198 (PM e-Vidya) and 162 of 180 (Pragya Gupta) accepted, about 2 to 3%
+  of wrong pairs accepted. **This is the better guide to a new person.** Weakest: C, J, N, R, S and Y, then M and Q.
+* Numbers with CADRRE left out: 171 of 171, 14 of 1,539 wrong. The finger limits were set after looking at that signer too, so
+  expect less from a new person.
+* On the real pages with a test camera playing those pictures: 102 of 105 right signs passed, and the other 3 passed 5 of 5
+  when repeated. On the final code, 0 of 76 wrong letters passed. 0 of 63 wrong numbers passed, run just before the last letter fixes.
+* Memory: the light meter kept copies of video frames (over 1 GB after 3 minutes). Frames are now let go at once (`drawFrame`):
+  about 500 MB in normal light, 600 MB in dim light, and steady over 120 camera openings. Measured in Chrome on a Mac, not on a phone.
+
+One hand in view when a letter needs two: a one-hand sign that fits as well now wins, so V no longer passes as M, and one
+hand reported twice by the tracker counts once (`addNew`).
 
 ## What changed on 16 Dec 2026: person and hand boxes, letters learned again
 
