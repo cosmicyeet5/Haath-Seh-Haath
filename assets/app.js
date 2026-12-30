@@ -543,7 +543,7 @@
     if (src.kind === "youtube") return clipFrame(src, word(s));
     return s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`;
   }
-  const camButton = () => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `<span class="lbl">${icon("close")}${esc(T.camOff)}</span><small>${esc(T.camOffSub)}</small>` : `<span class="lbl">${icon("camera")}${esc(T.camTry)}</span><small>${esc(T.camTrySub)}</small>`}</button>`;
+  const camButton = s => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `<span class="lbl">${icon("close")}${esc(T.camOff)}</span><small>${esc(T.camOffSub)}</small>` : `<span class="lbl">${icon("camera")}${esc(T.camTry)}</span><small>${esc(s && CAM() && CAM().checks && !CAM().checks(s.key) ? T.camTrySubMirror : T.camTrySub)}</small>`}</button>`;
   function startCamera(t, s, showVideo, onSuccess) {
     const slot = overlay && overlay.querySelector("#camslot");
     if (!slot || !CAM()) return;
@@ -563,7 +563,7 @@
       <div class="wordline"><span class="w">${esc(label(t, s))}</span>${LANG !== "en" && t.id !== "alphabet" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}</div>
       <p class="tip">${esc(t.tip[LANG])}</p>
       <div class="actions">
-        ${camButton()}
+        ${camButton(s)}
         <button class="btn star" data-did="${i}" aria-pressed="${got}"><span class="lbl">${icon("star")}${esc(T.didIt)}</span><small>${esc(got ? T.starEarned : T.tapStar)}</small></button>
       </div>
       <p class="cheer${cheer ? " pop" : ""}" aria-live="polite">${cheer ? esc(cheer) : ""}</p>
@@ -611,7 +611,7 @@
         <button class="btn star" data-reveal ${game.reveal ? "disabled" : ""}><span class="lbl">${icon("eye")}${esc(T.showMe)}</span><small>${esc(T.showMeSub)}</small></button>
         <button class="btn primary" data-got><span class="lbl">${icon("star")}${esc(T.gotIt)}</span><small>${esc(T.gotItSub)}</small></button>
       </div>
-      <div class="actions" style="grid-template-columns:1fr">${camButton()}</div>
+      <div class="actions" style="grid-template-columns:1fr">${camButton(s)}</div>
       <div class="nav"><span></span><button data-skip>${esc(T.skip)}${icon("skip")}</button></div>`, game.still ? 0 : 1);
     game.still = false;
     if (camOn) {
