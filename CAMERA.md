@@ -17,7 +17,7 @@ feature doesn't depend on any outside service.
 | Way | What happens | Signs |
 |---|---|---|
 | **Built-in check** | A rule written for the sign runs live. Hold the sign still for about half a second. | "good" on its own; an extra check on the vowels, V and 1 to 9 |
-| **Taught by a signer** | An ISL signer records the sign 3 or more times with **Teach the camera**. The learner presses Start, signs, and puts their hands down. Their movement is compared with the signer's samples. | All other signs, once taught |
+| **Taught by a signer** | An ISL signer records the sign 3 or more times with **Teach the camera**. The learner signs and puts their hands down; the camera notices the try by itself (no Start button). Their movement is compared with the signer's samples. | All other signs, once taught |
 | **Practice mode** | The camera is a mirror, with the sign's video or picture in the corner. A grown-up checks. | Signs not taught yet |
 
 A sign taught by a signer always uses the signer's samples, even if it also has a built-in check. So if your
@@ -82,7 +82,7 @@ signer should check them.
 adds it as a tip for next time.
 * **Still signs** (most letters) are checked live, like the built-in rules: make the sign and hold it. It passes when the
   score stays above the line for half a second (at least 6 frames in a row).
-* **Moving signs** are recorded with Start: the try is lined up in time with the samples, every frame is scored, and it
+* **Moving signs** are watched all the time (no Start button since 30 Dec 2026): a try starts when a hand comes up into signing space, ends when the hands go down or stay still after moving, and then the try is lined up in time with the samples, every frame is scored, and it
   passes when the averaged parts pass and at least half of the frames pass on their own.
 * The try is also mirrored, so a left-handed child matches. If another taught sign of the topic passes with a higher score,
   the site says *That looks like "father"* instead.
@@ -102,6 +102,41 @@ Tested on the stored samples (each sample checked against a model made from the 
 (the same as the old comparison), and 4 of 476 tries with a different sign's sample accepted (H and J taken for R, T for S,
 D for T; S was already a known weak spot). With every joint of the try shifted by about 10 degrees, as
 for a different person's hand, 94 of 106 are still accepted (and 5 of 476 wrong ones).
+
+## What changed on 30 Dec 2026: no Start button, wrong turns caught, saving real tries
+
+* **No Start button anywhere.** The 13 moving family and greeting signs are watched all the time, like the letters. A try
+  starts when a hand comes up into signing space for 0.2 s (a few frames from just before are kept), and ends when the
+  hands go down for 0.45 s, or stay still (under 0.07 shoulder widths for 0.7 s) after moving at least 0.3 shoulder
+  widths, or time runs out. A hand up for under 0.45 s is not a try. After a try the next one starts when the hands go
+  down and up again, or move again after 1.2 s. The last hint stays on screen while the learner tries again.
+* **A hand hanging at the hip is resting.** Hands lower than 1.65 shoulder widths below the shoulders are left out (was
+  1.9). The signers' family and greeting signs never go below 1.55. Before, a hand at the hip made one-hand signs say
+  "Use one hand".
+* **A completely wrong turn or pointing direction fails the sign**, even where palm and pointing are not key parts
+  (score 0.1 or less, about 65 degrees or more off). Before, the letter C passed on a test picture of an open hand held
+  sideways at the chest, with palm and pointing both at 0%. The hint now names the turn first.
+* **The hold is the same everywhere:** 500 ms and at least 3 frames (the rule signs and the letters differed).
+* **Signs the camera can't check say so on the button** ("mirror practice"), not "the camera checks". Ten signs have no
+  signer samples yet: hello, bye, please, yes, no, good morning, good night, how are you, uncle and aunt.
+* **Saving real tries (?debug=1).** "Save the last 6 seconds" downloads the hand and body points of the last 6 seconds
+  (numbers only, no picture, nothing sent anywhere). `node tools/replay-try.js try-....json` checks it again frame by
+  frame. This is how the limits should be tuned from now on: the tests so far all use the signers' own videos.
+
+Tests (leave one signer out: each letter and number is checked on a signer the model didn't learn from, at the level
+of the hand features, without the count and fingertip rules that also run in the app):
+
+| | right signs accepted | wrong signs accepted |
+|---|---|---|
+| live version (17 Dec) | 89 of 103 (86%) | 105 of 1890 (5.6%) |
+| this version | 88 of 103 (85%) | 97 of 1890 (5.1%) |
+| this version, 10 degrees of extra noise | 85 of 103 (83%) | 84 of 1890 (4.4%) |
+
+Other scoring maths were tried on the same test and none did better; they only trade right signs for wrong ones:
+a nearest-sign classifier with weights from how much signers differ (73% right, 1.4% wrong, or 81% and 2.5%), no weak
+key parts allowed (82.5% and 4.8%), the worst joint of a finger instead of the average (70% and 2.8%), and narrower soft
+margins (81% and 4.2%). With two or three signers per letter, filmed by good cameras, the data is the limit, not the
+maths. Real tries from learners' own cameras (saved as above) and more signers are what will make it better.
 
 ## What changed on 17 Dec 2026: every letter and number on the new checking
 
