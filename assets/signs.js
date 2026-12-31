@@ -69,4 +69,6 @@ window.TOPICS = [
     ].map(([pic, en, hi, mr]) => ({ file: en.replace(/\?/g, "").trim().replace(/\s+/g, "-"), pic, word: { en, hi, mr } }))
   }
 ];
+// Signs a family uses every day come first; letters come last.
+window.TOPICS.sort((a, b) => ["family", "greetings", "numbers", "alphabet"].indexOf(a.id) - ["family", "greetings", "numbers", "alphabet"].indexOf(b.id));
 window.TOPICS.forEach(t => t.signs.forEach((s, i) => { s.i = i; s.key = t.id + ":" + s.file; }));

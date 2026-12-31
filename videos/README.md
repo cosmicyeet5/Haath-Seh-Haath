@@ -2,7 +2,7 @@
 
 Put one short `.mp4` per sign in the matching folder. The site plays it on the sign page with Again, Slow and Mirror buttons.
 
-**A video shows on the site only after a fluent ISL signer has checked it.** Until its line is added to `video-checks.js`, the sign shows "Video coming soon", even if the file is already here. This stops an unchecked or wrong sign from reaching children.
+**Every video should be checked by a fluent ISL signer.** That hasn't happened yet for the 50 YouTube clips on the site, so each one is labelled "not checked yet". A video plays only if it has a line in `video-checks.js`; without one the sign says "Video coming soon", even if the file is already here.
 
 ## Making a video (cartoon signer)
 1. Record a fluent ISL signer on a phone, one sign per clip, 2 to 4 seconds. Plain wall, good light, phone fixed at chest height, upper body and both hands in frame, hands down at the start and end. Get the signer's written permission.
@@ -18,7 +18,7 @@ Put one short `.mp4` per sign in the matching folder. The site plays it on the s
 
 | Topic | Folder | File names |
 |---|---|---|
-| Greetings (start here) | `videos/greetings/` | `hello.mp4`, `bye.mp4`, `thank-you.mp4`, `please.mp4`, `yes.mp4`, `no.mp4`, then `sorry.mp4`, `good-morning.mp4`, `good-night.mp4`, `how-are-you.mp4`, `good.mp4`, `wait.mp4` |
+| Greetings (start here: 8 of these 12 have no video) | `videos/greetings/` | `hello.mp4`, `bye.mp4`, `thank-you.mp4`, `please.mp4`, `yes.mp4`, `no.mp4`, then `sorry.mp4`, `good-morning.mp4`, `good-night.mp4`, `how-are-you.mp4`, `good.mp4`, `wait.mp4` |
 | Alphabet | `videos/alphabet/` | `a.mp4` … `z.mp4` |
 | Numbers | `videos/numbers/` | `1.mp4` … `10.mp4` |
 | Family | `videos/family/` | `mother.mp4`, `father.mp4`, `baby.mp4`, `brother.mp4`, `sister.mp4`, `grandmother.mp4`, `grandfather.mp4`, `uncle.mp4`, `aunt.mp4`, `family.mp4`, `friend.mp4`, `love.mp4` |

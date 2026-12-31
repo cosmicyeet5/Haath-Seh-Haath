@@ -22,9 +22,9 @@ window.VIDEO_LINKS = {
   "alphabet:l": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=34&end=37",
   "alphabet:m": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=37&end=40",
   "alphabet:n": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=40&end=43",
-  "alphabet:o": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=43&end=47",
+  "alphabet:o": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=43&end=46",
   "alphabet:p": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=46&end=50",
-  "alphabet:q": "videos/alphabet/q.mp4", // AI-made realistic video (see video-checks.js)
+  "alphabet:q": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=50&end=52",
   "alphabet:r": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=52&end=56",
   "alphabet:s": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=56&end=59",
   "alphabet:t": "https://www.youtube.com/watch?v=VlqddxqAYQo&t=59&end=62",

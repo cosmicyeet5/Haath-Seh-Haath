@@ -68,14 +68,14 @@
     };
   });
   TEXT["alphabet:v"] = { en: "Raise your first and middle fingers in a V. Fold the other fingers and your thumb.", hi: "तर्जनी और बीच की उँगली V की तरह ऊपर करें। बाक़ी उँगलियाँ और अँगूठा मोड़ लें।", mr: "तर्जनी आणि मधले बोट V सारखे वर करा. बाकीची बोटे आणि अंगठा दुमडा." };
-  for (const k in TEXT) if (P[k]) P[k].text = TEXT[k];
-
-  // Picture files (from the ISL alphabet chart), shown before any drawn picture.
-  "abcdefghijklmnopqrstuvwxyz".split("").forEach(L => {
+  // Picture files (from the ISL alphabet chart), shown before any drawn picture. Not the vowels: the chart signs A, E, I, O
+  // and U another way than the video on the page (its O and U use one hand), and the camera checks the way in the video.
+  "bcdfghjklmnpqrstvwxyz".split("").forEach(L => {
     const k = "alphabet:" + L;
     P[k] = Object.assign({}, P[k] || {}, { img: "assets/signs/alphabet/" + L + ".png", source: "chart" });
   });
 
   for (const k in TEXT) if (P[k]) P[k].text = TEXT[k];
   window.SIGN_PICTURES = P;
+  window.SIGN_TEXT = TEXT;   // how to make the sign, in words; also for signs with a video and no picture
 })();

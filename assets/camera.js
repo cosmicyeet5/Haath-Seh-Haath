@@ -186,11 +186,14 @@
     return m;
   }
 
+  // A hand this far below the middle of the shoulders (in shoulder widths) is resting, not signing: a hand hanging
+  // at the hip is about 1.7 below. In the signers' family and greeting signs the hands are never lower than 1.55.
+  const LOW_HAND = 1.65;
   // Keep the part of a recording where a hand is up (above the waist), then squeeze it to N frames.
   // A hand resting low while the other one signs is left out. sides[i][k] says which of the learner's hands
   // hand k of frame i is ("R" or "L"; the camera picture is not mirrored, so the right hand is on the left).
   function prepare(frames, flip) {
-    const low = (fr, h) => fr.body && (h.img[9][1] - fr.body.m[1]) / fr.body.sw >= 1.9;
+    const low = (fr, h) => fr.body && (h.img[9][1] - fr.body.m[1]) / fr.body.sw >= LOW_HAND;
     const up = fr => fr.hands.some(h => !low(fr, h));
     let a = 0, b = frames.length - 1;
     while (a <= b && !up(frames[a])) a++;
@@ -321,6 +324,7 @@
   // is at least PASS and no key part is weak, or, if everything else is strong (0.85 or more), when only one key part
   // is weak (two, for signs with five or more key parts).
   const PASS = 0.72;
+  const OFF = 0.1, OFF_PARTS = ["palm", "point"];
   function verdictOf(parts, keys0) {
     // Older samples have no chin or thumb position: then the place against the shoulders, or the thumb's bends, stand in.
     const keys = keys0.slice();
@@ -337,7 +341,10 @@
     const score = sw ? ws / sw : 0, rest = restW ? restS / restW : 0;
     const keyCount = keys.filter(p => parts[p] != null).length;
     const allowed = rest >= 0.85 ? (keyCount >= 5 ? 2 : 1) : 0;
-    return { score, ok: sw > 0 && score >= PASS && weakKey.length <= allowed, weakKey };
+    // A part that isn't key still can't be completely wrong: a hand turned the other way, or pointing sideways
+    // instead of up, is not the sign even if the fingers are right.
+    const wrong = Object.keys(parts).filter(p => parts[p] != null && !keys.includes(p) && OFF_PARTS.includes(p) && parts[p] <= OFF);
+    return { score, ok: sw > 0 && score >= PASS && weakKey.length <= allowed && !wrong.length, weakKey: weakKey.concat(wrong) };
   }
 
   // A sign's model, made once from its samples. A still sign (most letters) is one pose: the middle of each
@@ -537,6 +544,9 @@
   function worstPart(res, keys) {
     const cand = Object.keys(res.parts).filter(p => res.parts[p] != null && res.parts[p] < 1);
     if (!cand.length) return null;
+    // A turn or pointing that is completely wrong comes first: it is what stops the sign, even if it isn't a key part.
+    const off = cand.filter(p => OFF_PARTS.includes(p) && !keys.includes(p) && res.parts[p] <= OFF);
+    if (off.length) return off.reduce((a, b) => res.parts[b] < res.parts[a] ? b : a);
     const keyC = cand.filter(p => keys.includes(p) || p === "hands");
     const pool = keyC.length && Math.min(...keyC.map(p => res.parts[p])) < 0.9 ? keyC : cand;
     return pool.reduce((a, b) => res.parts[b] < res.parts[a] ? b : a);
@@ -777,6 +787,7 @@
     return out;
   }
   function modeFor(key) {
+    if (cannot) return { kind: "practice" };
     const tpl = allTemplates()[key];
     if (tpl && tpl.samples && tpl.samples.length) {
       const model = modelOf(key, tpl);
@@ -791,15 +802,22 @@
 
   // ---------- MediaPipe ----------
   let models = null;
+  // The tracker needs the device's graphics (WebGL). Some phones don't have it, and a phone can take it away halfway
+  // (it stops finding hands, with no error). It is then loaded again; if that fails within half a minute, the camera is
+  // only a mirror (cannot).
+  let cannot = false, revivedAt = -1e9;
   function loadModels() {
     if (models) return models;
     models = (async () => {
       const vision = await import(VENDOR + "vision_bundle.mjs");
       const files = await vision.FilesetResolver.forVisionTasks(VENDOR + "wasm");
-      const make = async (Kind, opts) => {
-        try { return await Kind.createFromOptions(files, Object.assign({}, opts, { baseOptions: Object.assign({}, opts.baseOptions, { delegate: "GPU" }) })); }
-        catch (e) { return await Kind.createFromOptions(files, Object.assign({}, opts, { baseOptions: Object.assign({}, opts.baseOptions, { delegate: "CPU" }) })); }
+      let lost = false;
+      const on = (Kind, opts, delegate) => {
+        const canvas = document.createElement("canvas");
+        canvas.addEventListener("webglcontextlost", () => { lost = true; });
+        return Kind.createFromOptions(files, Object.assign({}, opts, { canvas, baseOptions: Object.assign({}, opts.baseOptions, { delegate }) }));
       };
+      const make = async (Kind, opts) => { try { return await on(Kind, opts, "GPU"); } catch (e) { return on(Kind, opts, "CPU"); } };
       const hands = await make(vision.HandLandmarker, {
         baseOptions: { modelAssetPath: VENDOR + "hand_landmarker.task" }, runningMode: "VIDEO", numHands: 4,
         minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4
@@ -826,10 +844,10 @@
         }).then(h => (out.close = h)).catch(() => null);
         return out.close || null;
       };
-      const out = { hands, pose, brightHands, closeHands };
+      const out = { hands, pose, brightHands, closeHands, lost: () => lost };
       return out;
     })();
-    models.catch(() => { models = null; });
+    models.then(() => store.set("hsh-cam-ready", true), () => { models = null; });
     return models;
   }
 
@@ -858,6 +876,7 @@
         <video class="camvid" playsinline muted autoplay></video>
         <canvas class="camdraw"></canvas>
         <div class="campip" aria-hidden="true">${opts.refHtml || ""}</div>
+        <button class="pipbtn" data-cam="pip" aria-pressed="false" aria-label="${esc(L.camPipBig)}">⤢</button>
         <div class="cambig" hidden></div>
         <span class="camrec" hidden>● ${esc(L.camRecording)}</span>
         <div class="camwait"><span class="spin" aria-hidden="true"></span><span>${esc(L.camLoading)}</span></div>
@@ -865,9 +884,8 @@
       </div>
       <p class="camsay" aria-live="polite"><b class="camstate"></b><span class="camhint"></span></p>
       ${mode.kind === "template" ? checklistHtml(opts.key, mode) : ""}
-      ${DEBUG ? `<pre class="camdebug" aria-hidden="true"></pre>` : ""}
+      ${DEBUG ? `<pre class="camdebug" aria-hidden="true"></pre><div class="camctl"><button data-cam="savetry">⬇ Save the last 6 seconds (hand points only)</button></div>` : ""}
       <div class="camctl">
-        ${mode.kind === "template" && !mode.live ? `<button class="btn primary camgo" data-cam="go" disabled>▶ ${esc(L.camStart)}</button>` : ""}
       </div>
       <p class="camnote">${modeNote(opts.key, mode)}</p>
       ${teach}
@@ -904,7 +922,7 @@
     const L = T();
     const chk = (window.SIGN_CHECKS || {})[key] || {};
     const lock = `🔒 ${esc(L.camPrivate)}`;
-    if (mode.kind === "practice") return `${lock}<br><span class="practice">🪞 ${esc(L.camPractice)}</span>`;
+    if (mode.kind === "practice") return `${lock}<br><span class="practice">🪞 ${esc(cannot ? L.camCannot : L.camPractice)}</span>`;
     const level = { high: L.camLevelHigh, medium: L.camLevelMedium, low: L.camLevelLow }[chk.level || "medium"];
     const notes = (chk.notes || []).map(n => L["camNote_" + n]).filter(Boolean);
     const local = mode.kind === "template" && mode.tpl.local ? ` ${esc(L.camLocalOnly)}` : "";
@@ -941,13 +959,13 @@
     slot.innerHTML = panelHtml(opts, mode);
     const q = sel => slot.querySelector(sel);
     ui = { slot, opts, mode, video: q(".camvid"), canvas: q(".camdraw"), state: q(".camstate"), hint: q(".camhint"), big: q(".cambig"), rec: q(".camrec"), wait: q(".camwait"), light: q(".camlight"), list: q(".camlist") };
-    Object.assign(S, { steps: null, mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
+    Object.assign(S, { keepHint: 0, auto: null, steps: null, mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
     slot.querySelector(".cam").addEventListener("click", onClick);
     const L = T();
     say(L.camLoading, "");
     let m;
     try {
-      const [st, md] = await Promise.all([getStream(), loadModels()]);
+      const [st, md] = await Promise.all([getStream(), cannot ? null : loadModels()]);
       m = md;
       if (my !== loopId) return;
       ui.video.srcObject = st;
@@ -966,8 +984,28 @@
     }
     ui.wait.hidden = true;
     slot.querySelectorAll("[data-cam=go],[data-cam=rec]").forEach(b => b.disabled = false);
-    say(mode.kind === "template" ? (mode.live ? L.camReadyRule : L.camReadyTemplate) : mode.kind === "rule" ? L.camReadyRule : L.camReadyPractice, "");
-    loop(my, m);
+    say(readyText(mode), "");
+    if (m) loop(my, m);
+  }
+
+  function readyText(mode) {
+    const L = T();
+    return mode.kind === "template" ? (mode.live ? L.camReadyRule : L.camReadyTemplate) : mode.kind === "rule" ? L.camReadyRule : L.camReadyPractice;
+  }
+
+  async function trackerBroke(my, m) {
+    const { slot, opts } = ui;
+    for (const t of [m.hands, m.pose, m.bright, m.close]) try { if (t) t.close(); } catch (e) { /* already gone */ }
+    models = null;
+    say(T().camLoading, "");
+    if (performance.now() - revivedAt > 30000) {
+      revivedAt = performance.now();
+      const again = await loadModels().catch(() => null);
+      if (my !== loopId || !ui) return;
+      if (again) { say(readyText(ui.mode), ""); return loop(my, again); }
+    }
+    cannot = true;
+    open(slot, opts);
   }
 
   function say(state, hint) {
@@ -978,13 +1016,18 @@
 
   function loop(my, m) {
     const v = ui.video;
+    let bad = 0;
     const step = () => {
       if (my !== loopId || !ui) return;
+      if (m.lost && m.lost()) return trackerBroke(my, m);
       if (v.readyState >= 2 && v.videoWidth) {
         let ts = Math.round(performance.now()); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-        const fr = detect(m, v, ts);
-        onFrame(fr);
-        draw(fr, v);
+        let fr = null;
+        try { fr = detect(m, v, ts); bad = 0; } catch (e) {
+          if (++bad === 1) console.warn("The hand tracker failed on a frame", e);
+          if (bad >= 5) return trackerBroke(my, m);
+        }
+        if (fr) { onFrame(fr); draw(fr, v); }
       }
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
     };
@@ -1366,10 +1409,13 @@
   }
   const lightHint = () => { const L = T(); return light.level === "dark" ? L.camDark : light.level === "backlit" ? L.camBacklit : L.camShowHandsLight; };
 
+  // A held sign passes after this long (and at least this many frames, so a slow phone still sees it a few times).
+  // Time decides, so it feels the same on a fast laptop and a slow phone.
+  const HOLD = { ms: 500, frames: 3 };
   function onFrame(fr) {
     const L = T();
     if (fr.hands.length) S.lastHandsAt = fr.t;
-    if (DEBUG) debugFrame(fr);
+    if (DEBUG) { debugFrame(fr); keepForSave(fr); }
     if (S.recording) return recordFrame(fr);
     if (S.done) return;
     if (ui.mode.kind === "rule") {
@@ -1381,7 +1427,7 @@
         if (!S.ruleOkSince) { S.ruleOkSince = fr.t; S.okFrames = 0; }
         S.lastOkAt = fr.t; S.misses = 0; S.okFrames++;
         say(L.camHold, "");
-        if (fr.t - S.ruleOkSince > 500 && S.okFrames >= 3) success();
+        if (fr.t - S.ruleOkSince > HOLD.ms && S.okFrames >= HOLD.frames) success();
       } else {
         // Short tracking drop-outs (common when hands touch) don't restart the hold.
         S.misses = (S.misses || 0) + 1;
@@ -1391,6 +1437,8 @@
       }
     } else if (ui.mode.kind === "template" && ui.mode.live) {
       liveTemplate(fr);
+    } else if (ui.mode.kind === "template") {
+      watchMoving(fr);
     } else if (!fr.hands.length && fr.t - S.lastHandsAt > 2500 && fr.t - S.startAt > 2500) {
       say(null, lightHint());
     } else if (fr.hands.length && [L.camShowHandsLight, L.camDark, L.camBacklit].includes(ui.hint.textContent)) {
@@ -1423,7 +1471,7 @@
       if (!S.ruleOkSince) { S.ruleOkSince = fr.t; S.okFrames = 0; }
       S.lastOkAt = fr.t; S.misses = 0; S.okFrames++; S.lastRes = res;
       say(L.camHold, "");
-      if (fr.t - S.ruleOkSince > 500 && S.okFrames >= 4) {
+      if (fr.t - S.ruleOkSince > HOLD.ms && S.okFrames >= HOLD.frames) {
         // Passed with one part a little off: say so as a tip, kindly.
         const keys = keyParts(key), weak = res.weakKey[0];
         const tip = weak ? hintFor(weak, res, m) : null;
@@ -1513,7 +1561,7 @@
     if (ui.opts.onSuccess) ui.opts.onSuccess();
   }
   function reset() {
-    S.done = false; S.ruleOkSince = 0; S.shownHint = ""; S.hints = [];
+    S.done = false; S.ruleOkSince = 0; S.shownHint = ""; S.hints = []; S.auto = null; S.recording = null; if (ui.rec) ui.rec.hidden = true;
     ui.big.hidden = true;
     ui.slot.querySelectorAll(".camagain").forEach(b => b.remove());
     ui.slot.querySelectorAll(".camgo").forEach(b => { b.hidden = false; b.disabled = false; });
@@ -1523,6 +1571,93 @@
   function showBig(txt, pop) {
     ui.big.textContent = txt; ui.big.hidden = false;
     ui.big.classList.remove("pop"); if (pop) { void ui.big.offsetWidth; ui.big.classList.add("pop"); }
+  }
+
+  // The sign in the corner can be made larger: with its button, or by itself after a try that wasn't right.
+  let pipTimer = 0;
+  function pip(big) {
+    clearTimeout(pipTimer);
+    if (!ui) return;
+    ui.slot.querySelector(".camstage").classList.toggle("pipbig", big);
+    ui.slot.querySelector(".pipbtn").setAttribute("aria-pressed", big);
+  }
+  function pipReplay() {
+    const mine = ui;
+    if (!mine || !mine.slot.querySelector(".campip iframe, .campip video, .campip img, .campip svg")) return;   // nothing to show again
+    if (mine.slot.querySelector(".pipbtn").getAttribute("aria-pressed") === "true") return;   // already large: leave it
+    pipTimer = setTimeout(() => { if (ui !== mine || S.recording || S.done) return; pip(true); pipTimer = setTimeout(() => { if (ui === mine) pip(false); }, 4500); }, 900);
+  }
+
+  // ---------- ?debug=1: save a real try, to tune the checking from it ----------
+  // Keeps the last 6 seconds of hand and body points (numbers only, never the picture) and, on a press, downloads
+  // them as a file on this device. Nothing is sent anywhere. tools/replay-try.js checks a saved try again.
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  function keepForSave(fr) {
+    const ring = S.ring || (S.ring = []);
+    ring.push({
+      t: fr.t, covered: fr.covered || false,
+      hands: fr.hands.map(h => ({ img: h.img.map(p => p.map(r4)), world: h.world.map(p => p.map(r4)), raw: h.raw ? h.raw.map(p => [r4(p.x), r4(p.y)]) : null })),
+      body: fr.body ? { m: fr.body.m.map(r4), sw: r4(fr.body.sw), chin: fr.body.chin ? fr.body.chin.map(r4) : null, nose: fr.body.nose ? fr.body.nose.map(r4) : null } : null
+    });
+    while (ring.length && fr.t - ring[0].t > 6000) ring.shift();
+  }
+  function saveTry() {
+    const data = { key: ui.opts.key, lang: LANG, at: new Date().toISOString(), screen: ui.state.textContent + " | " + ui.hint.textContent, frames: S.ring || [] };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.download = "try-" + ui.opts.key.replace(/[^a-z0-9]+/gi, "-") + "-" + Date.now() + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- Moving signs, watched all the time (no Start button) ----------
+  // The camera watches without a button. A try starts when a hand comes up into signing space and stays up a moment,
+  // and ends when the hands go down, or stay still for a moment after moving, or time runs out. Then it is checked like
+  // a recording. After a try, the next one starts when the hands go down and come up again, or start moving again.
+  const AUTO = {
+    upMs: 200,      // a hand up this long starts a try
+    downMs: 450,    // hands down this long ends it
+    stillMs: 700,   // after moving, hands this still (less than `still` shoulder widths) for this long end it
+    still: 0.07, moved: 0.3,
+    minMs: 450,     // a hand up for less than this is not a try
+    gapMs: 1200,    // pause after a try before the next can start
+    pre: 4          // frames kept from just before the start
+  };
+  const handsUp = fr => fr.hands.length > 0 && (!fr.body || fr.hands.some(h => (h.img[9][1] - fr.body.m[1]) / fr.body.sw < LOW_HAND));
+  // Where the hands are (the middle of the palms), in shoulder widths, to see movement.
+  function handSpot(fr) {
+    if (!fr.hands.length) return null;
+    const sw = fr.body ? fr.body.sw : 0.25;
+    const ps = fr.hands.map(palmMid);
+    return [ps.reduce((a, q) => a + q[0], 0) / ps.length / sw, ps.reduce((a, q) => a + q[1], 0) / ps.length / sw];
+  }
+  function watchMoving(fr) {
+    const L = T(), A = S.auto || (S.auto = { buf: [], coolUntil: 0, needDown: false, upSince: 0, track: [] });
+    A.buf.push(fr); if (A.buf.length > AUTO.pre) A.buf.shift();
+    // The correction after a try stays up for 6 seconds: the learner has just put their hands down to read it.
+    if (!fr.hands.length && fr.t > (S.keepHint || 0) && fr.t - S.lastHandsAt > 2500 && fr.t - S.startAt > 2500) say(null, lightHint());
+    else if (fr.hands.length && [L.camShowHandsLight, L.camDark, L.camBacklit].includes(ui.hint.textContent)) say(null, "");
+    const up = handsUp(fr);
+    if (A.needDown) {
+      // After a try: wait for the hands to go down, or (after the pause) to start moving again.
+      const p = handSpot(fr);
+      A.track = (A.track || []).filter(q => fr.t - q.t < 400); if (p) A.track.push({ t: fr.t, p });
+      const tr = A.track, movingAgain = tr.length > 2 && Math.hypot(tr[tr.length - 1].p[0] - tr[0].p[0], tr[tr.length - 1].p[1] - tr[0].p[1]) > 0.25;
+      if (!up) A.needDown = false;
+      else if (fr.t >= A.coolUntil && movingAgain) A.needDown = false;
+      else return;
+    }
+    if (!up) { A.upSince = 0; return; }
+    if (!A.upSince) A.upSince = fr.t;
+    if (fr.t - A.upSince < AUTO.upMs) return;
+    // Start a try, with the few frames from just before.
+    const tpl = ui.mode.tpl;
+    const avg = tpl.samples.reduce((a, s) => a + (s.d || 2000), 0) / tpl.samples.length;
+    S.recording = { purpose: "attempt", auto: true, frames: A.buf.slice(), start: A.buf[0].t, max: Math.min(6000, Math.max(3000, avg * 1.8 + 1200)), seenUpAt: fr.t, downSince: 0, path: [], travel: 0, first: null };
+    A.upSince = 0;
+    S.fix = null; ui.big.hidden = true;
+    // Only the "Watching" badge shows; the last hint stays up while the learner tries again.
+    ui.rec.hidden = false;
   }
 
   // ---------- Recording an attempt or a signer sample ----------
@@ -1550,17 +1685,38 @@
   function recordFrame(fr) {
     const r = S.recording;
     r.frames.push(fr);
-    const up = fr.hands.length > 0 && (!fr.body || fr.hands.some(h => (h.img[9][1] - fr.body.m[1]) / fr.body.sw < 1.9));
+    const up = handsUp(fr);
     if (up) { r.seenUpAt = r.seenUpAt || fr.t; r.downSince = 0; } else if (r.seenUpAt && !r.downSince) r.downSince = fr.t;
     const el = fr.t - r.start;
+    // A try started by itself (no Start button) also ends when the hands, after moving, stay still for a moment.
+    if (r.auto) {
+      const p = handSpot(fr);
+      if (p) {
+        r.path.push({ t: fr.t, p });
+        r.path = r.path.filter(q => fr.t - q.t <= AUTO.stillMs);
+        // How far the hands got from where the try started (summing every step would count the tracker's jitter).
+        if (!r.first) r.first = p;
+        r.travel = Math.max(r.travel, Math.hypot(p[0] - r.first[0], p[1] - r.first[1]));
+      }
+      const span = r.path.length > 2 && r.path[r.path.length - 1].t - r.path[0].t >= AUTO.stillMs * 0.8
+        ? Math.max(...r.path.map(q => Math.hypot(q.p[0] - p[0], q.p[1] - p[1]))) : Infinity;
+      if (p && r.travel > AUTO.moved && span < AUTO.still && el > 900) return finishRecording();
+    }
     // Stop when the hands go down after signing, or when time runs out.
-    if ((r.downSince && fr.t - r.downSince > 500 && el > 900) || el > r.max) finishRecording();
+    if ((r.downSince && fr.t - r.downSince > (r.auto ? AUTO.downMs : 500) && el > 900) || el > r.max) finishRecording();
   }
   function finishRecording() {
     const L = T();
     const r = S.recording; S.recording = null;
     ui.rec.hidden = true;
     ui.slot.querySelectorAll("[data-cam=go],[data-cam=rec]").forEach(b => b.disabled = false);
+    if (r.auto) {
+      // Get ready for the next try: it starts when the hands go down and come up again, or move again after a pause.
+      const A = S.auto; A.coolUntil = (r.frames.length ? r.frames[r.frames.length - 1].t : 0) + AUTO.gapMs; A.needDown = true; A.upSince = 0; A.track = [];
+      // A hand that came up for a moment only (scratching a nose, waving at someone) is not a try.
+      const upFrames = r.frames.filter(handsUp);
+      if (upFrames.length < 3 || upFrames[upFrames.length - 1].t - upFrames[0].t < AUTO.minMs) return;
+    }
     const a = prepare(r.frames, false);
     if (!a || a.seq.every(fr => !fr.length)) { say(L.camNoSign, L.camShowHandsLight); return; }
     if (r.purpose === "sample") return saveSample(a);
@@ -1593,7 +1749,10 @@
       const w = ui.opts.wordOf ? ui.opts.wordOf(other.key) : other.key;
       say(L.camNotQuite, fill(L.camLooksLike, { w }) + " " + hint);
     } else say(close ? L.camAlmost : L.camNotQuite, hint);
-    showBig(close ? "👍" : "💪", true);
+    S.keepHint = performance.now() + 6000;
+    showBig(close ? "🙂" : "🔁", true);   // no hand emoji here: a child could copy it as the sign
+    // Show the sign again, large, for a few seconds: a child who can't read yet sees what to copy.
+    pipReplay();
   }
 
   // ---------- Pictures from the signer's recording ----------
@@ -1715,13 +1874,15 @@ ${lines.join(",\n")}
     if (!b || !ui) return;
     const k = b.dataset.cam;
     if (k === "go") startRecording("attempt");
-    else if (k === "again") { reset(); if (ui.mode.kind === "template" && !ui.mode.live) startRecording("attempt"); }
+    else if (k === "again") reset();
     else if (k === "rec") startRecording("sample");
     else if (k === "clear") {
       const loc = localTemplates(); delete loc[ui.opts.key]; store.set(LOCAL_KEY, loc);
       refreshMode();
     }
     else if (k === "export") exportTemplates();
+    else if (k === "savetry") saveTry();
+    else if (k === "pip") pip(b.getAttribute("aria-pressed") !== "true");
     else if (k === "picok") {
       const loc = localTemplates(), e = loc[ui.opts.key];
       if (!e) return;
@@ -1733,17 +1894,18 @@ ${lines.join(",\n")}
     }
   }
 
-  // Start loading the hand tracker early (on a sign page), so "Try with camera" opens at once.
-  // Skipped when the device asks to save data.
-  function preload() {
-    const c = navigator.connection || {};
-    if (c.saveData || /2g/.test(c.effectiveType || "")) return;
-    const go = () => { loadModels().catch(() => {}); loadTemplates(); };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
-  }
+  // The hand tracker (about 20 MB to download) loads only when the camera is switched on, never in the background:
+  // many families pay for data by the day. After the first time it is kept on the device (sw.js).
 
   window.HSHCamera = {
-    open, stop, pictureFor, preload,
+    open, stop, pictureFor,
+    // The signers' samples (small). Until they are here, checks() can't tell which signs the camera knows.
+    ready: loadTemplates,
+    signer: signerMode,
+    // Whether the hand tracker has been downloaded on this device before.
+    downloaded: () => !!store.get("hsh-cam-ready", false),
+    // Whether the camera can check this sign (false: mirror practice only, no signer has taught it yet).
+    checks: key => { try { return modeFor(key).kind !== "practice"; } catch (e) { return true; } },
     supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
     // For tests and the audit: pure functions with no camera.
     _test: { rivalOf, setTwo: v => { noPanelTwo = v; }, setNearer: v => { NEARER = v; }, stepsDone, S, fingerStates, handFeatures, fromOld, RULES, prepare, buildTemplate, modelOf, scoreFrame, scoreHand, verdictOf, judgeStillFrame, judgeMoving, worstPart, hintFor, keyParts, modeFor, loadModels, allTemplates, motionOf, detect, light, PASS, TOL, frameFeatures, smoothHands, handsFrom, addNew, ownHands, cutOut, clearTracks: () => { tracks = []; lastPose = null; lastPoseRun = 0; closeAt = 0; zoomAt = 0; view = WHOLE; } }

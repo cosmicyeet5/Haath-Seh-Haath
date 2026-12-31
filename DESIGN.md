@@ -19,7 +19,7 @@ to black/white with no gradient. Settings colours keep their saved names (`indig
 `sunset` = red-orange, `ocean`, `forest`) because they live in people's `hsh-prefs`.
 
 ## Type
-One family for every language: **Baloo 2** (Google Fonts, variable `wght 400–800`, about 150 KB for
+One family for every language: **Baloo 2** (served from `assets/fonts/`, variable `wght 400–800`, about 150 KB for
 Latin + Devanagari). Anek Devanagari was tried for its wide axis but costs about 840 KB, too heavy for
 cheap phones on slow networks. Headings: weight 800, `--sun` with a 3px ink shadow (`.display`).
 Body: weight 400–600, 17px, line-height 1.55. Every size is multiplied by `--fs` (text size setting).

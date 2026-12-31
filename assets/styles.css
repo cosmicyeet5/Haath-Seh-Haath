@@ -5,6 +5,11 @@
    Everything reads from the tokens below, so the Settings panel (assets/prefs.js) can switch
    light/dark, high contrast, colour, text size and animations by setting attributes on <html>:
    data-theme, data-contrast, data-accent, data-size, data-motion. */
+/* Baloo 2 (SIL Open Font License, assets/fonts/OFL.txt), served from this site so no page has to ask Google for it. */
+@font-face { font-family: "Baloo 2"; font-weight: 400 800; font-display: swap; src: url(fonts/baloo2-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Baloo 2"; font-weight: 400 800; font-display: swap; src: url(fonts/baloo2-devanagari.woff2) format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A; }
 :root {
   /* The festival ground. --g1 and --g2 are the two ends of the background colour. */
   --g1: #E0115F;
@@ -58,9 +63,9 @@
   color-scheme: light;
 }
 /* Colour choices (Settings > Colour). The saved names stay the same; only the colours are new. */
-:root[data-accent="sunset"] { --g1: #D3122E; --g2: #FF6A1A; --band: #C21A2C; --band-2: #F0561E; }
-:root[data-accent="ocean"]  { --g1: #0A5FB4; --g2: #10A6C4; --band: #0A5FB4; --band-2: #10A6C4; }
-:root[data-accent="forest"] { --g1: #0B7A55; --g2: #1A9EA0; --band: #0B7A55; --band-2: #1A9EA0; }
+:root[data-accent="sunset"] { --g1: #D3122E; --g2: #BF3F0A; --band: #C21A2C; --band-2: #BF3F0A; }
+:root[data-accent="ocean"]  { --g1: #0A5FB4; --g2: #0B6F87; --band: #0A5FB4; --band-2: #0B6F87; }
+:root[data-accent="forest"] { --g1: #0B7A55; --g2: #0F7274; --band: #0B7A55; --band-2: #0F7274; }
 
 /* Dark: the same mela at night. Deep plum ground with a coloured glow, plum cards, cream text. */
 @media (prefers-color-scheme: dark) {
@@ -271,9 +276,9 @@ button.pill:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(-
 .opt.swatch > span { min-height: 46px; }
 .sw { width: 30px; height: 30px; border-radius: 50%; display: block; border: 2px solid var(--line); }
 .sw-indigo { background: linear-gradient(135deg, #E0115F, #7A2CF5); }
-.sw-sunset { background: linear-gradient(135deg, #D3122E, #FF6A1A); }
-.sw-ocean { background: linear-gradient(135deg, #0A5FB4, #10A6C4); }
-.sw-forest { background: linear-gradient(135deg, #0B7A55, #1A9EA0); }
+.sw-sunset { background: linear-gradient(135deg, #D3122E, #BF3F0A); }
+.sw-ocean { background: linear-gradient(135deg, #0A5FB4, #0B6F87); }
+.sw-forest { background: linear-gradient(135deg, #0B7A55, #0F7274); }
 .swatch input:checked + span { background: var(--surface); box-shadow: inset 0 0 0 3px var(--ink); }
 .swatch input:checked + span .sw { transform: scale(1.12); }
 :root[data-contrast="high"] .pg-accent { opacity: .5; }
@@ -355,6 +360,18 @@ main { position: relative; padding-block: 0 64px; }
 .promise .ic { color: var(--leaf); margin-top: 2px; }
 :root[data-contrast="high"] .promise { background: var(--surface); }
 
+/* Today's three signs (home page) */
+.today { margin-top: 26px; }
+.today h2, .topicsh { color: var(--on-ground-2); font-size: calc(clamp(22px, 6vw, 28px) * var(--fs)); }
+.topicsh { margin-top: 34px; }
+.topicsh + .topics { margin-top: 14px; }
+.grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 14px; max-width: 640px; }
+.grid.three .card .w { font-size: calc(clamp(15px, 4.4vw, 19px) * var(--fs)); overflow-wrap: anywhere; }
+.linkish.inline { min-height: 0; padding: 0; display: inline; font: inherit; text-decoration: underline; }
+.privacy h2 { font-size: calc(21px * var(--fs)); }
+.privacy p { margin: 4px 0 0; }
+.camsize { margin: 0; }
+
 /* ---------- Topic page ---------- */
 .back {
   min-height: 40px; border: var(--bw) solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px;
@@ -402,7 +419,7 @@ main { position: relative; padding-block: 0 64px; }
 }
 .card:hover .pic, .card:hover .glyph { transform: scale(1.12) rotate(-5deg); }
 .card .mini { font-size: calc(24px * var(--fs)); line-height: 1; }
-.card .w { font-family: var(--display); font-weight: 800; font-size: calc(19px * var(--fs)); line-height: 1.15; margin-top: 4px; }
+.card .w { max-width: 100%; overflow-wrap: anywhere; font-family: var(--display); font-weight: 800; font-size: calc(19px * var(--fs)); line-height: 1.15; margin-top: 4px; }
 .card .sub { color: var(--muted); font-size: calc(14.5px * var(--fs)); line-height: 1.2; }
 .card .got {
   position: absolute; top: -12px; right: -10px; width: 38px; height: 38px; border-radius: 50%; background: var(--sun); border: var(--bw) solid var(--line);
@@ -412,6 +429,10 @@ main { position: relative; padding-block: 0 64px; }
 .card.done { background: color-mix(in srgb, var(--sun) 26%, var(--surface)); }
 :root[data-contrast="high"] .card .glyph { color: var(--ink); -webkit-text-stroke: 0; text-shadow: none; }
 :root[data-contrast="high"] .card.done { outline: 4px solid var(--ink); outline-offset: -9px; }
+/* No video or picture yet: still there to read, but quieter, and marked in words. */
+.card.soon { background: var(--surface-2); box-shadow: var(--sh-s); border-style: dashed; }
+.card.soon .pic { filter: grayscale(1); opacity: .55; }
+.card .soonmark { font-size: calc(13.5px * var(--fs)); font-weight: 700; color: var(--muted); }
 .dots { display: grid; grid-template-columns: repeat(5, 12px); gap: 5px; justify-content: center; padding-top: 4px; }
 .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); border: 2px solid var(--line); }
 
@@ -467,6 +488,7 @@ body.sheet-open { overflow: hidden; }
   position: relative; width: 100%; aspect-ratio: 4 / 3; background: var(--stage); border-radius: 20px; overflow: hidden;
   display: grid; place-items: center; border: var(--bw) solid var(--line); box-shadow: var(--sh);
 }
+.stage:has(> .ph:not([hidden])) { aspect-ratio: auto; min-height: min(62vw, 300px); }   /* grows with the words at large text sizes */
 .stage video, .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
 .stage.mirrored video, .stage.mirrored iframe, .stage.mirrored svg { transform: scaleX(-1); }
 .stage video { background: #FFF5E1; } /* matches the cartoon signer's background */
@@ -480,8 +502,6 @@ body.sheet-open { overflow: hidden; }
 .stage .ph .glyph { font-size: calc(110px * var(--fs)); color: var(--sun); font-stretch: var(--wide); -webkit-text-stroke: 3px #07020D; paint-order: stroke fill; text-shadow: 5px 5px 0 #07020D; }
 .stage .ph b { font-family: var(--display); font-size: calc(21px * var(--fs)); font-weight: 800; }
 .stage .ph small { opacity: .82; font-size: calc(14.5px * var(--fs)); }
-.wave { display: inline-block; animation: wave 2.4s ease-in-out infinite; transform-origin: 70% 80%; }
-@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
 
 .vctl { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .vctl button, .nav button, .camctl button:not(.btn) {
@@ -603,6 +623,10 @@ form.auth { display: grid; gap: 12px; }
 .camstage .camvid, .camstage .camdraw { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .campip { position: absolute; z-index: 2; top: 10px; right: 10px; width: 32%; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: #e8f0f6; border: var(--bw) solid var(--line); box-shadow: 3px 3px 0 var(--line); display: grid; place-items: center; }
 .campip video, .campip iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; pointer-events: none; }
+.campip { transition: width calc(.25s * var(--t)) var(--ease-out); }
+.pipbtn { position: absolute; z-index: 3; top: 16px; right: 16px; width: 44px; height: 44px; border: 0; background: none; color: #22092F; display: grid; place-items: start end; padding: 0; font-size: 20px; line-height: 1; font-weight: 800; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff; }
+.camstage.pipbig .campip { width: 66%; }
+.camstage.pipbig .cambig { display: none; }
 .campip .pic { font-size: calc(clamp(34px, 9vw, 56px) * var(--fs)); line-height: 1; }
 .campip .glyph { font-size: calc(clamp(34px, 9vw, 56px) * var(--fs)); color: #22092F; }
 .cambig { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; font-family: var(--display); font-stretch: var(--wide); font-weight: 800; font-size: calc(clamp(56px, 18vw, 110px) * var(--fs)); color: var(--sun); -webkit-text-stroke: 3px #07020D; paint-order: stroke fill; text-shadow: 5px 5px 0 #07020D; pointer-events: none; }
@@ -676,7 +700,7 @@ form.auth { display: grid; gap: 12px; }
 .sheet.closing .panel { animation: sheetOut .2s ease both; }
 .sheet.swap .panel { animation: none; }
 .sheet.swap .content { animation: swapIn calc(.34s * var(--t)) var(--ease-out) both; }
-.sheet.swap.back .content { animation-name: swapBack; }
+.sheet.swap.rev .content { animation-name: swapBack; }
 .sheet.swap.still .content { animation: none; }
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes fadeOut { to { opacity: 0; } }

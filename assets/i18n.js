@@ -41,7 +41,7 @@ window.STRINGS = {
     slow: "Slow",
     mirror: "Mirror",
     videoSoon: "Video coming soon",
-    videoSoonSub: "Every video is checked by an ISL signer first. For now, ask a grown-up to show this sign.",
+    videoSoonSub: "We don't have a video of a real signer for this sign yet, so we don't show one. If you know someone who signs ISL, ask them to show you.",
     checkedBadge: "Checked by an ISL signer",
     didIt: "I did it!",
     starEarned: "Star earned",
@@ -68,7 +68,7 @@ window.STRINGS = {
       "Sign it together, then tap I did it! for a star.",
       "Play Sign it!: your child signs the picture and you check."
     ],
-    source: "Sign videos: signed by ISL signers, shown as a cartoon, each one checked by a signer",
+    source: "The sign videos are clips from the ISL dictionary on YouTube (RKMVU, Coimbatore). No ISL signer has checked them for this site yet, and some signs are different in other parts of India.",
     language: "Language"
   },
   hi: {
@@ -112,7 +112,7 @@ window.STRINGS = {
     slow: "धीमा",
     mirror: "आईना",
     videoSoon: "वीडियो जल्द आएगा",
-    videoSoonSub: "हर वीडियो को पहले एक ISL साइनर जाँचता है। तब तक किसी बड़े से यह संकेत दिखाने को कहें।",
+    videoSoonSub: "इस संकेत के लिए हमारे पास अभी किसी असली साइनर का वीडियो नहीं है, इसलिए हम कुछ नहीं दिखा रहे। अगर आप किसी ISL जानने वाले को जानते हैं, तो उनसे दिखाने को कहें।",
     checkedBadge: "ISL साइनर द्वारा जाँचा गया",
     didIt: "मैंने कर लिया!",
     starEarned: "सितारा मिला",
@@ -139,7 +139,7 @@ window.STRINGS = {
       "साथ में साइन करें, फिर सितारे के लिए 'मैंने कर लिया!' दबाएँ।",
       "'साइन करो!' खेलें: बच्चा चित्र को साइन करे, आप जाँचें।"
     ],
-    source: "संकेत वीडियो: ISL साइनरों के संकेत, कार्टून रूप में, हर वीडियो साइनर द्वारा जाँचा गया",
+    source: "संकेत वीडियो YouTube पर ISL शब्दकोश (RKMVU, कोयंबटूर) से लिए गए हैं। इस साइट के लिए अभी किसी ISL साइनर ने इन्हें नहीं जाँचा है, और भारत के दूसरे हिस्सों में कुछ संकेत अलग होते हैं।",
     language: "भाषा"
   },
   mr: {
@@ -183,7 +183,7 @@ window.STRINGS = {
     slow: "हळू",
     mirror: "आरसा",
     videoSoon: "व्हिडिओ लवकरच",
-    videoSoonSub: "प्रत्येक व्हिडिओ आधी ISL जाणकार तपासतात. तोपर्यंत मोठ्यांना हा संकेत दाखवायला सांगा.",
+    videoSoonSub: "या संकेतासाठी आमच्याकडे अजून खऱ्या साइनरचा व्हिडिओ नाही, म्हणून आम्ही काही दाखवत नाही. ISL येणारे कोणी ओळखीचे असतील, तर त्यांना दाखवायला सांगा.",
     checkedBadge: "ISL जाणकाराने तपासलेले",
     didIt: "मी केलं!",
     starEarned: "तारा मिळाला",
@@ -210,7 +210,7 @@ window.STRINGS = {
       "एकत्र साइन करा, मग तारा मिळवण्यासाठी 'मी केलं!' दाबा.",
       "'साइन कर!' खेळा: मूल चित्राचा संकेत करेल, तुम्ही तपासा."
     ],
-    source: "संकेत व्हिडिओ: ISL जाणकारांचे संकेत, कार्टून रूपात, प्रत्येक व्हिडिओ जाणकाराने तपासलेला",
+    source: "संकेत व्हिडिओ YouTube वरील ISL शब्दकोशातून (RKMVU, कोइंबतूर) घेतले आहेत. या साइटसाठी अजून कोणत्याही ISL जाणकाराने ते तपासलेले नाहीत, आणि भारताच्या इतर भागांत काही संकेत वेगळे असतात.",
     language: "भाषा"
   }
 };
@@ -224,23 +224,24 @@ window.LANGS = [
 Object.assign(window.STRINGS.en, {
   camTry: "Try with camera",
   camTrySub: "the camera checks",
+  camTrySubMirror: "mirror practice",
   camOff: "Camera off",
   camOffSub: "back to the video",
   camLoading: "Getting the camera ready…",
   camPrivate: "The camera works only on this device. No video is saved or sent.",
   camPractice: "Practice mode: the camera can't check this sign yet, because an ISL signer hasn't taught it. Copy the sign in the mirror and a grown-up checks.",
-  camLevelHigh: "The camera checks this sign well.",
+  camLevelHigh: "The camera is good at this sign, but it can still be wrong.",
   camLevelMedium: "The camera is usually right on this sign.",
   camLevelLow: "The camera's answer is only a hint for this sign. A grown-up should check too.",
   camNote_overlap: "Hands that cover each other are harder to see.",
   camNote_face: "Your face is part of this sign, and the camera only checks hands.",
   camNote_parts: "This sign has two parts.",
-  camNote_similar: "It looks like other family signs.",
+  camNote_similar: "It looks like other signs in this topic.",
   camNote_depth: "Moving toward the camera is hard for it to see.",
   camNote_touch: "The camera can see the fingers are close, not that they touch.",
   camLocalOnly: "(Taught on this device only.)",
   camReadyRule: "Make the sign and hold it still.",
-  camReadyTemplate: "Press Start, then make the sign. Put your hands down when you finish.",
+  camReadyTemplate: "Make the sign when you are ready. The camera is watching. Put your hands down when you finish.",
   camReadyPractice: "Look at the picture and copy the sign.",
   camStart: "Start",
   camGetReady: "Get ready…",
@@ -303,23 +304,24 @@ Object.assign(window.STRINGS.en, {
 Object.assign(window.STRINGS.hi, {
   camTry: "कैमरे से करें",
   camTrySub: "कैमरा जाँचेगा",
+  camTrySubMirror: "आईने में अभ्यास",
   camOff: "कैमरा बंद",
   camOffSub: "वीडियो पर लौटें",
   camLoading: "कैमरा तैयार हो रहा है…",
   camPrivate: "कैमरा केवल इसी डिवाइस पर काम करता है। कोई वीडियो सहेजा या भेजा नहीं जाता।",
   camPractice: "अभ्यास मोड: कैमरा अभी यह संकेत नहीं जाँच सकता, क्योंकि किसी ISL साइनर ने इसे अभी सिखाया नहीं है। आईने में देखकर संकेत की नकल करें, और कोई बड़ा जाँचे।",
-  camLevelHigh: "कैमरा यह संकेत अच्छी तरह जाँचता है।",
+  camLevelHigh: "कैमरा इस संकेत को अच्छे से देख पाता है, पर फिर भी ग़लती हो सकती है।",
   camLevelMedium: "इस संकेत पर कैमरा ज़्यादातर सही होता है।",
   camLevelLow: "इस संकेत पर कैमरे का जवाब सिर्फ़ एक इशारा है। कोई बड़ा भी जाँचे।",
   camNote_overlap: "एक-दूसरे को ढकते हाथ देखना कठिन होता है।",
   camNote_face: "इस संकेत में चेहरा भी शामिल है, और कैमरा सिर्फ़ हाथ जाँचता है।",
   camNote_parts: "इस संकेत के दो हिस्से हैं।",
-  camNote_similar: "यह परिवार के दूसरे संकेतों जैसा दिखता है।",
+  camNote_similar: "यह इस विषय के दूसरे संकेतों जैसा दिखता है।",
   camNote_depth: "कैमरे की ओर आती हरकत उसे ठीक से नहीं दिखती।",
   camNote_touch: "कैमरा देख सकता है कि उँगलियाँ पास हैं, पर यह नहीं कि वे छू रही हैं।",
   camLocalOnly: "(सिर्फ़ इसी डिवाइस पर सिखाया गया।)",
   camReadyRule: "संकेत बनाएँ और हाथ स्थिर रखें।",
-  camReadyTemplate: "शुरू दबाएँ, फिर संकेत करें। पूरा होने पर हाथ नीचे कर लें।",
+  camReadyTemplate: "जब तैयार हों, संकेत करें। कैमरा देख रहा है। पूरा होने पर हाथ नीचे कर लें।",
   camReadyPractice: "चित्र देखें और संकेत की नकल करें।",
   camStart: "शुरू",
   camGetReady: "तैयार हो जाओ…",
@@ -382,23 +384,24 @@ Object.assign(window.STRINGS.hi, {
 Object.assign(window.STRINGS.mr, {
   camTry: "कॅमेऱ्याने करा",
   camTrySub: "कॅमेरा तपासेल",
+  camTrySubMirror: "आरशात सराव",
   camOff: "कॅमेरा बंद",
   camOffSub: "व्हिडिओकडे परत",
   camLoading: "कॅमेरा तयार होत आहे…",
   camPrivate: "कॅमेरा फक्त याच डिव्हाइसवर चालतो. कोणताही व्हिडिओ जतन केला किंवा पाठवला जात नाही.",
   camPractice: "सराव मोड: कॅमेरा अजून हा संकेत तपासू शकत नाही, कारण ISL जाणकाराने तो अजून शिकवलेला नाही. आरशात पाहून संकेत करा, मोठ्यांनी तपासा.",
-  camLevelHigh: "कॅमेरा हा संकेत चांगला तपासतो.",
+  camLevelHigh: "कॅमेरा हा संकेत चांगला पाहू शकतो, पण तरीही चूक होऊ शकते.",
   camLevelMedium: "या संकेतावर कॅमेरा बहुतेक वेळा बरोबर असतो.",
   camLevelLow: "या संकेतावर कॅमेऱ्याचे उत्तर फक्त एक सूचना आहे. मोठ्यांनीही तपासावे.",
   camNote_overlap: "एकमेकांना झाकणारे हात दिसणे कठीण असते.",
   camNote_face: "या संकेतात चेहराही असतो, आणि कॅमेरा फक्त हात तपासतो.",
   camNote_parts: "या संकेताचे दोन भाग आहेत.",
-  camNote_similar: "हा कुटुंबातील इतर संकेतांसारखा दिसतो.",
+  camNote_similar: "हा या विषयातील इतर संकेतांसारखा दिसतो.",
   camNote_depth: "कॅमेऱ्याकडे येणारी हालचाल त्याला नीट दिसत नाही.",
   camNote_touch: "बोटे जवळ आहेत हे कॅमेऱ्याला दिसते, स्पर्श होतो आहे हे नाही.",
   camLocalOnly: "(फक्त याच डिव्हाइसवर शिकवलेले.)",
   camReadyRule: "संकेत करा आणि हात स्थिर ठेवा.",
-  camReadyTemplate: "सुरू दाबा, मग संकेत करा. झाल्यावर हात खाली घ्या.",
+  camReadyTemplate: "तयार असाल तेव्हा संकेत करा. कॅमेरा पाहत आहे. झाल्यावर हात खाली घ्या.",
   camReadyPractice: "चित्र पाहा आणि संकेताची नक्कल करा.",
   camStart: "सुरू",
   camGetReady: "तयार हो…",
@@ -626,7 +629,7 @@ Object.assign(window.STRINGS.en, {
   picDrawn: "Drawn guide",
   picChart: "ISL alphabet chart",
   lessonVideo: "Watch the full lesson video",
-  vidChosen: "Reference video from YouTube",
+  vidChosen: "From YouTube · not checked yet",
   lessonNote: "This video plays from YouTube when you open it.",
   picSigner: "Drawn from an ISL signer",
   picSignerName: "Drawn from {name}'s signing",
@@ -639,7 +642,7 @@ Object.assign(window.STRINGS.hi, {
   picDrawn: "चित्र गाइड",
   picChart: "ISL वर्णमाला चार्ट",
   lessonVideo: "पूरा पाठ वीडियो देखें",
-  vidChosen: "YouTube से संदर्भ वीडियो",
+  vidChosen: "YouTube से · अभी जाँचा नहीं गया",
   lessonNote: "यह वीडियो खोलने पर YouTube से चलता है।",
   picSigner: "ISL साइनर के संकेत से बना चित्र",
   picSignerName: "{name} के संकेत से बना चित्र",
@@ -652,7 +655,7 @@ Object.assign(window.STRINGS.mr, {
   picDrawn: "चित्र मार्गदर्शक",
   picChart: "ISL वर्णमाला तक्ता",
   lessonVideo: "पूर्ण धड्याचा व्हिडिओ पाहा",
-  vidChosen: "YouTube वरील संदर्भ व्हिडिओ",
+  vidChosen: "YouTube वरून · अजून तपासलेला नाही",
   lessonNote: "हा व्हिडिओ उघडल्यावर YouTube वरून चालतो.",
   picSigner: "ISL जाणकाराच्या संकेतावरून काढलेले चित्र",
   picSignerName: "{name} यांच्या संकेतावरून काढलेले चित्र",
@@ -768,4 +771,61 @@ Object.assign(window.STRINGS.mr, {
   vidTraced: "खऱ्या साइनरचे कार्टून",
   vidAI: "AI व्हिडिओ · अजून तपासलेला नाही",
   prefAccent_indigo: "गुलाबी-जांभळा"
+});
+
+// Today's signs, coming-soon signs, the camera download, and the privacy page.
+// privacy: "when" says whether a part is for the site with sign-in switched off ("guest") or on ("cloud").
+Object.assign(window.STRINGS.en, {
+  todayTitle: "Today's three signs",
+  soon: "Coming soon",
+  camCannot: "This device can't run the hand checker, so the camera is only a mirror. Copy the sign and a grown-up checks.",
+  camSize: "The first time, the camera tool downloads about 20 MB. Wi-Fi is best.",
+  camPipBig: "Make the sign bigger or smaller",
+  videoOffline: "This video needs the internet",
+  videoOfflineSub: "It plays from YouTube. Check your connection, then open the sign again.",
+  privacyTitle: "Privacy",
+  privacyMore: "Read more about privacy",
+  privacy: [
+    { h: "Your camera", p: "The camera check runs on your own phone or computer. No photo or video is saved or sent to anyone." },
+    { when: "guest", h: "Your stars and settings", p: "They are kept only in this browser, on this device. There are no accounts, and we don't ask for a name. To delete them, clear this site's data in your browser." },
+    { when: "cloud", h: "Your stars and settings", p: "Without an account they stay in this browser. If a grown-up signs in, their name, email and stars are stored with Google Firebase." },
+    { h: "Sign videos", p: "The videos play from YouTube, which belongs to Google. When you open a sign that has a video, YouTube can see your internet address and may store data in your browser. YouTube's own privacy rules apply to that." },
+    { h: "The website", p: "The site is hosted by Vercel. Like any web host, it can see normal visit details, such as your internet address." }
+  ]
+});
+Object.assign(window.STRINGS.hi, {
+  todayTitle: "आज के तीन संकेत",
+  soon: "जल्द आएगा",
+  camCannot: "यह डिवाइस हाथ जाँचने वाला टूल नहीं चला सकता, इसलिए कैमरा सिर्फ़ आईना है। संकेत की नकल करें, और कोई बड़ा जाँचे।",
+  camSize: "पहली बार कैमरे का टूल लगभग 20 MB डाउनलोड होता है। Wi-Fi हो तो बेहतर है।",
+  camPipBig: "संकेत को बड़ा या छोटा करें",
+  videoOffline: "इस वीडियो के लिए इंटरनेट चाहिए",
+  videoOfflineSub: "यह YouTube से चलता है। इंटरनेट जाँचें, फिर संकेत दोबारा खोलें।",
+  privacyTitle: "आपकी निजता",
+  privacyMore: "निजता के बारे में और पढ़ें",
+  privacy: [
+    { h: "आपका कैमरा", p: "कैमरे की जाँच आपके अपने फ़ोन या कंप्यूटर पर होती है। कोई फ़ोटो या वीडियो सहेजा या किसी को भेजा नहीं जाता।" },
+    { when: "guest", h: "आपके सितारे और सेटिंग", p: "ये सिर्फ़ इसी डिवाइस के इसी ब्राउज़र में रहते हैं। यहाँ कोई खाता नहीं है, और हम नाम नहीं पूछते। इन्हें हटाने के लिए ब्राउज़र में इस साइट का डेटा मिटाएँ।" },
+    { when: "cloud", h: "आपके सितारे और सेटिंग", p: "बिना खाते के ये इसी ब्राउज़र में रहते हैं। अगर कोई बड़ा साइन इन करता है, तो उनका नाम, ईमेल और सितारे Google Firebase में रखे जाते हैं।" },
+    { h: "संकेत वीडियो", p: "वीडियो YouTube से चलते हैं, जो Google का है। जब आप वीडियो वाला संकेत खोलते हैं, तो YouTube आपका इंटरनेट पता देख सकता है और आपके ब्राउज़र में डेटा रख सकता है। उस पर YouTube के अपने निजता नियम लागू होते हैं।" },
+    { h: "वेबसाइट", p: "यह साइट Vercel पर चलती है। हर वेब होस्ट की तरह वह आपके इंटरनेट पते जैसी सामान्य जानकारी देख सकता है।" }
+  ]
+});
+Object.assign(window.STRINGS.mr, {
+  todayTitle: "आजचे तीन संकेत",
+  soon: "लवकरच",
+  camCannot: "या डिव्हाइसवर हात तपासणारे टूल चालत नाही, म्हणून कॅमेरा फक्त आरसा आहे. संकेत करा, मोठ्यांनी तपासा.",
+  camSize: "पहिल्या वेळी कॅमेऱ्याचे टूल सुमारे 20 MB डाउनलोड होते. Wi-Fi असेल तर उत्तम.",
+  camPipBig: "संकेत मोठा किंवा लहान करा",
+  videoOffline: "या व्हिडिओसाठी इंटरनेट हवे",
+  videoOfflineSub: "हा YouTube वरून चालतो. इंटरनेट तपासा, मग संकेत पुन्हा उघडा.",
+  privacyTitle: "तुमची गोपनीयता",
+  privacyMore: "गोपनीयतेबद्दल अधिक वाचा",
+  privacy: [
+    { h: "तुमचा कॅमेरा", p: "कॅमेऱ्याची तपासणी तुमच्या स्वतःच्या फोनवर किंवा संगणकावर होते. कोणताही फोटो किंवा व्हिडिओ जतन केला किंवा कोणाला पाठवला जात नाही." },
+    { when: "guest", h: "तुमचे तारे आणि सेटिंग्ज", p: "हे फक्त याच डिव्हाइसवरील याच ब्राउझरमध्ये राहतात. इथे खाती नाहीत, आणि आम्ही नाव विचारत नाही. ते काढण्यासाठी ब्राउझरमध्ये या साइटचा डेटा पुसा." },
+    { when: "cloud", h: "तुमचे तारे आणि सेटिंग्ज", p: "खाते नसेल तर हे याच ब्राउझरमध्ये राहतात. कोणी मोठ्यांनी साइन इन केले, तर त्यांचे नाव, ईमेल आणि तारे Google Firebase मध्ये ठेवले जातात." },
+    { h: "संकेत व्हिडिओ", p: "व्हिडिओ YouTube वरून चालतात, जे Google चे आहे. व्हिडिओ असलेला संकेत उघडल्यावर YouTube तुमचा इंटरनेट पत्ता पाहू शकते आणि तुमच्या ब्राउझरमध्ये डेटा ठेवू शकते. त्याला YouTube चे स्वतःचे गोपनीयता नियम लागू होतात." },
+    { h: "वेबसाइट", p: "ही साइट Vercel वर चालते. प्रत्येक वेब होस्टप्रमाणे ते तुमच्या इंटरनेट पत्त्यासारखी नेहमीची माहिती पाहू शकते." }
+  ]
 });
