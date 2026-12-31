@@ -1,0 +1,16 @@
+{
+  "name": "Haath Se Haath",
+  "short_name": "Haath",
+  "description": "Learn Indian Sign Language together, at home.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#7A2CF5",
+  "theme_color": "#B4126E",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -5,6 +5,20 @@ hands and says **"That looks right!"** (and gives the star), or gives one friend
 *"I can see 3 fingers. Show 2."* or *"Use both hands for this sign."* It works in English, Hindi and Marathi,
 on phones and computers, in the sign pages and in the **Sign it!** game.
 
+
+## What changed on 31 Dec 2026: after the audit
+
+* **Vowels no longer show the chart picture.** The alphabet chart signs A, E, I, O and U another way (its O and U use one hand) than
+  the video on the page, and the camera checks the way in the video. A child who copied the picture was told "no". The corner now
+  shows the video. The table of letters further down was written from the chart and is out of date for the vowels.
+* **The hand tracker (about 20 MB) downloads only when the camera is switched on**, with its size shown first, and is then kept on the
+  device (`sw.js`). It used to download in the background on every sign page. Any "faster start" note below is out of date.
+* **Honest confidence.** C, J, N, R, S, Y, M and Q did worst on a signer left out of the samples, so they are now `level: "low"`
+  ("only a hint, a grown-up should check too"). No sign says any more that the camera "checks it well".
+* **After a try that wasn't right**, the sign plays large in the corner for a few seconds, and the correction stays up for 6 seconds
+  after the hands go down. The hand emoji shown after a try are gone: a child could copy them as a sign.
+* **In the game**, the corner no longer shows the answer before "Show me".
+
 ## Privacy
 
 Everything runs inside the browser. Google's MediaPipe hand and body trackers (in `assets/vendor/mediapipe/`,

@@ -116,6 +116,7 @@
   document.documentElement.lang = LANG;
 
   const word = s => s.word[LANG] || s.word.en;
+  const topicOf = s => TOPICS.find(t => t.signs.includes(s));
   const label = (t, s) => t.id === "alphabet" ? `${T.letter} ${s.glyph}` : t.id === "numbers" ? `${s.glyph} · ${word(s)}` : word(s);
 
   // ---------- Accounts and saved progress ----------
@@ -124,7 +125,6 @@
   const cloudReady = !!cfg.apiKey;
   let fb = null;          // { auth, db } once Firebase is loaded
   let user = null;        // { uid, name, email } when signed in
-  let mode = store.get("hsh-mode", "");   // "guest" or "" (needs sign-in)
   let stars = store.get("hsh-stars", {});
   let saveTimer = null;
 
@@ -151,13 +151,12 @@
           Object.keys(local).forEach(k => { if (local[k]) stars[k] = true; });
           saveNow();
         } catch (e) { console.warn("Could not load progress", e); }
-        mode = "";
-        store.set("hsh-mode", "");
       } else {
         user = null;
         stars = store.get("hsh-stars", {});
       }
-      route();
+      if (parse().page === "signin") visit("", true);
+      if (!overlay) show();
     });
   }
   function saveNow() {
@@ -169,10 +168,26 @@
     }
   }
   function save() { if (!user) store.set("hsh-stars", stars); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
-  const starCount = t => t ? t.signs.filter(s => stars[s.key]).length : Object.keys(stars).filter(k => stars[k]).length;
+
+  // ---------- Which signs can be learned ----------
+  // A sign with no video and no picture has nothing to copy, so it says "coming soon": it has no star and no camera
+  // check, isn't in the game, and isn't counted in the progress. (Stars already saved for it are kept.)
+  const canLearn = s => videoSource(topicOf(s), s).kind !== "none" || !!pictureOf(s);
+  const ready = t => t.signs.filter(s => s.ready);
+  // Signs to learn first, "coming soon" signs last. Returns true if anything changed.
+  function sortSigns() {
+    let changed = false;
+    TOPICS.forEach(t => {
+      t.signs.forEach(s => { const r = canLearn(s); if (r !== s.ready) changed = true; s.ready = r; });
+      t.signs.sort((a, b) => (b.ready - a.ready) || (a.first - b.first)).forEach((s, i) => { s.i = i; });
+    });
+    return changed;
+  }
+  TOPICS.forEach(t => t.signs.forEach((s, i) => { s.first = i; }));
+  const starCount = t => (t ? [t] : TOPICS).reduce((n, x) => n + ready(x).filter(s => stars[s.key]).length, 0);
 
   // ---------- Shared pieces ----------
-  const langNav = () => `<nav class="langs" aria-label="${esc(T.language)}">${window.LANGS.map(l => `<a href="${l.page}" lang="${l.code}"${l.code === LANG ? ' aria-current="page"' : ""}>${l.code === "en" ? "EN" : l.code === "hi" ? "हिं" : "म"}</a>`).join("")}</nav>`;
+  const langNav = () => `<nav class="langs" aria-label="${esc(T.language)}">${window.LANGS.map(l => `<a href="${l.page}${current ? "#" + current.id : ""}" lang="${l.code}"${l.code === LANG ? ' aria-current="page"' : ""}>${l.code === "en" ? "EN" : l.code === "hi" ? "हिं" : "म"}</a>`).join("")}</nav>`;
   function topbar() {
     const who = user ? (user.name || user.email) : T.guestName;
     return `<div class="inner topbar">
@@ -180,10 +195,10 @@
       <div class="tools">
         ${langNav()}
         <span class="pill starpill" title="${esc(T.starsTitle)}"><span class="s">${icon("star")}</span>${starCount()}<span class="sr">${esc(T.starsTitle)}</span></span>
-        <div class="acct">
+        ${cloudReady ? `<div class="acct">
           <button class="pill avatarbtn" data-acct aria-expanded="false" aria-controls="acctmenu" aria-label="${esc(T.account)}: ${esc(who)}"><span class="avatar" aria-hidden="true">${esc((who || "?").trim().charAt(0).toUpperCase())}</span><span class="who">${esc(who)}</span></button>
-          <div class="acctmenu" id="acctmenu" hidden><b>${esc(who)}</b><span>${esc(user ? T.savedCloud : T.savedLocal)}</span><button class="smallbtn" data-signout>${esc(T.signOut)}</button></div>
-        </div>
+          <div class="acctmenu" id="acctmenu" hidden><b>${esc(who)}</b><span>${esc(user ? T.savedCloud : T.savedLocal)}</span><button class="smallbtn" ${user ? "data-signout" : "data-signin"}>${esc(user ? T.signOut : T.signIn)}</button></div>
+        </div>` : ""}
         ${prefsBtn(T)}
       </div>
     </div>
@@ -191,8 +206,8 @@
   }
   // How far the family has got: stars earned out of every sign on the site. The rainbow fills in as they learn.
   function progressBar() {
-    const total = TOPICS.reduce((n, t) => n + t.signs.length, 0);
-    const n = Math.min(total, TOPICS.reduce((k, t) => k + starCount(t), 0));
+    const total = TOPICS.reduce((n, t) => n + ready(t).length, 0);
+    const n = starCount();
     const text = fill(T.practised, { a: n, b: total });
     return `<div class="inner progress" role="progressbar" aria-label="${esc(T.starsTitle)}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${n}" aria-valuetext="${esc(text)}">
       <span class="ptrack" style="--p:${(n / total * 100).toFixed(1)}%" aria-hidden="true"></span>
@@ -213,13 +228,11 @@
   }
 
   // ---------- Sign-in page ----------
+  // Opened from the account button, and only when sign-in is switched on (firebase-config.js). The site never asks
+  // anyone to sign in before showing a sign.
   let authView = "signin"; // or "create"
   function signinPage(msg) {
     const create = authView === "create";
-    // While sign-in is switched off, trying the site as a guest is the main button, so nobody gets stuck.
-    const guestFirst = !cloudReady;
-    const guestBtn = lead => `<button class="guestbtn${lead ? " lead" : ""}" data-guest>${esc(T.guest)}</button>
-        <p class="note">${esc(T.guestNote)}</p>`;
     app.innerHTML = `<header class="band gutter"><div class="inner topbar">
         <span class="brand">${mark()}<span><b>${esc(T.brand)}</b><span class="tag">${esc(T.tagline)}</span></span></span>
         <div class="tools">${langNav()}${prefsBtn(T)}</div>
@@ -227,7 +240,6 @@
       <main class="gutter authwrap"><div class="authcard">
         <h1>${esc(T.signinTitle)}</h1>
         <p class="lede">${esc(T.signinSub)}</p>
-        ${guestFirst ? `<p class="banner">${esc(T.notSetUp)}</p>${guestBtn(true)}<div class="divider">${esc(T.or)}</div>` : ""}
         <button class="gbtn" data-google>${gIcon}${esc(T.google)}</button>
         <div class="divider">${esc(T.or)}</div>
         <form class="auth" id="authform" novalidate>
@@ -241,7 +253,9 @@
             ${create ? "" : `<button type="button" class="linkish" data-forgot>${esc(T.forgot)}</button>`}
           </div>
         </form>
-        ${guestFirst ? "" : `<div class="divider">${esc(T.or)}</div>${guestBtn(false)}`}
+        <div class="divider">${esc(T.or)}</div>
+        <button class="guestbtn" data-guest>${esc(T.guest)}</button>
+        <p class="note">${esc(T.guestNote)}</p>
         ${T.promise ? `<p class="promise">${icon("lock")}<span>${esc(T.promise)}</span></p>` : ""}
       </div></main>`;
   }
@@ -272,7 +286,7 @@
       if (authView === "create") {
         const cred = await fb.auth.createUserWithEmailAndPassword(email, pass);
         const name = (document.getElementById("f-name") || {}).value;
-        if (name) { await cred.user.updateProfile({ displayName: name.trim() }); if (user) { user.name = name.trim(); route(); } }
+        if (name) { await cred.user.updateProfile({ displayName: name.trim() }); if (user) { user.name = name.trim(); show(); } }
       } else {
         await fb.auth.signInWithEmailAndPassword(email, pass);
       }
@@ -287,6 +301,23 @@
 
   // ---------- Home ----------
   let current = null;
+  // Today's signs: three to do together, the same three all day. New ones first (family and greetings before letters),
+  // and one the family already knows, so old signs come back.
+  function todaySigns() {
+    const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-");
+    const all = TOPICS.flatMap(ready), saved = store.get("hsh-today", null);
+    if (saved && saved.day === day && Array.isArray(saved.keys)) {
+      const kept = saved.keys.map(k => all.find(s => s.key === k)).filter(Boolean);
+      if (kept.length === 3) return kept;
+    }
+    const known = all.filter(s => stars[s.key]), fresh = all.filter(s => !stars[s.key]);
+    const n = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
+    const pick = known.length ? [known[n % known.length]] : [];
+    pick.push(...fresh.slice(0, 3 - pick.length));
+    for (let k = 1; pick.length < 3 && k < known.length; k++) pick.push(known[(n + k) % known.length]);
+    store.set("hsh-today", { day, keys: pick.map(s => s.key) });
+    return pick;
+  }
   function home() {
     current = null;
     const name = user ? (user.name || "").split(" ")[0] : "";
@@ -296,8 +327,11 @@
           <section class="hero">
             <div class="greet"><h1 class="display">${esc(name ? fill(T.hello, { name }) : T.helloNoName)}</h1><p>${esc(T.helloSub)}</p></div>
           </section>
+          <section class="today" aria-labelledby="today-h"><h2 id="today-h">${esc(T.todayTitle)}</h2>
+            <div class="grid three">${todaySigns().map((s, i) => signCard(topicOf(s), s, i, true)).join("")}</div></section>
+          <h2 class="topicsh">${esc(T.topics)}</h2>
           <nav class="topics" aria-label="${esc(T.topics)}">${TOPICS.map((t, idx) => {
-            const n = starCount(t), total = t.signs.length;
+            const n = starCount(t), total = ready(t).length;
             return `<button class="topic" style="--c:var(${t.color});--i:${idx + 3}" data-topic="${t.id}">
               <span class="face"><span aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span></span>
               <span class="body"><span class="name">${esc(t.name[LANG])}</span>
@@ -308,14 +342,37 @@
         <div class="inner">
           <section class="howto"><h2>${esc(T.parentsTitle)}</h2>
             <ol class="steps">${T.parentSteps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${esc(s)}</span></li>`).join("")}</ol>
-            <p class="note">${esc(T.source)} · ${esc(user ? T.savedCloud : T.savedLocal)}</p>
-            ${T.promise ? `<p class="promise">${icon("lock")}<span>${esc(T.promise)}</span></p>` : ""}
+            <p class="note">${esc(T.source)}</p>
+            <p class="note">${esc(user ? T.savedCloud : T.savedLocal)}</p>
+            <p class="promise">${icon("lock")}<span>${esc(T.promise)} <button class="linkish inline" data-privacy>${esc(T.privacyMore)}</button></span></p>
           </section>
         </div>
       </main>`;
   }
 
+  // ---------- Privacy page ----------
+  function privacyPage() {
+    current = null;
+    app.innerHTML = `<header class="band gutter">${topbar()}</header>
+      <main class="gutter"><div class="inner topicwrap">
+        <div><button class="back" data-up>${icon("back")}${esc(T.topics)}</button></div>
+        <h1 class="display">${esc(T.privacyTitle)}</h1>
+        <section class="howto privacy">${T.privacy.filter(p => !p.when || (p.when === "cloud") === cloudReady).map(p => `<div><h2>${esc(p.h)}</h2><p>${esc(p.p)}</p></div>`).join("")}</section>
+      </div></main>`;
+  }
+
   // ---------- Topic page ----------
+  // full: the card also names the topic's sign in words (home page), for letters too.
+  function signCard(t, s, i, full) {
+    const letter = t.id === "alphabet";
+    return `<button class="card${stars[s.key] && s.ready ? " done" : ""}${letter ? " letter" : ""}${s.ready ? "" : " soon"}" style="--i:${i + 2};--c:var(${t.color})" ${full ? `data-open="${t.id}/${s.file}"` : `data-sign="${s.i}"`} aria-label="${esc(label(t, s) + (s.ready ? "" : ", " + T.soon) + (stars[s.key] && s.ready ? ", " + T.starEarned : ""))}">
+            ${stars[s.key] && s.ready ? `<span class="got" aria-hidden="true">${icon("star")}</span>` : ""}
+            ${letter ? `<span class="glyph">${esc(s.glyph)}</span>` : `${cardPic(s)}
+            <span class="w">${esc(word(s))}</span>
+            ${LANG !== "en" && t.id !== "numbers" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}`}
+            ${s.ready ? "" : `<span class="soonmark">${esc(T.soon)}</span>`}
+          </button>`;
+  }
   // A whole-topic lesson video (TOPIC_VIDEOS in video-links.js). YouTube loads only when it is opened.
   function lessonHtml(t) {
     const yt = ytParse((window.TOPIC_VIDEOS || {})[t.id]);
@@ -333,23 +390,17 @@
     current = t;
     app.innerHTML = `<header class="band gutter">${topbar()}</header>
       <main class="gutter"><div class="inner topicwrap" style="--c:var(${t.color})">
-        <div><button class="back" data-go="home">${icon("back")}${esc(T.topics)}</button></div>
+        <div><button class="back" data-up>${icon("back")}${esc(T.topics)}</button></div>
         <div class="topichead"><span class="tic" aria-hidden="true" style="view-transition-name:icon-${t.id}">${t.pic}</span><h1 class="display">${esc(t.name[LANG])}</h1></div>
-        <p class="tipline"><span>${esc(t.tip[LANG])}</span><span class="count">${icon("star")}${esc(fill(T.practised, { a: starCount(t), b: t.signs.length }))}</span></p>
+        <p class="tipline"><span>${esc(t.tip[LANG])}</span><span class="count">${icon("star")}${esc(fill(T.practised, { a: starCount(t), b: ready(t).length }))}</span></p>
         <div><button class="play" data-play="${t.id}">${icon("play")}${esc(T.play)}</button></div>
         ${lessonHtml(t)}
-        <div class="grid">${t.signs.map(s => `
-          <button class="card${stars[s.key] ? " done" : ""}${t.id === "alphabet" ? " letter" : ""}" style="--i:${s.i + 2}" data-sign="${s.i}" aria-label="${esc(label(t, s))}">
-            ${stars[s.key] ? `<span class="got" aria-hidden="true">${icon("star")}</span>` : ""}
-            ${t.id === "alphabet" ? `<span class="glyph">${esc(s.glyph)}</span>` : `${cardPic(s)}
-            <span class="w">${esc(word(s))}</span>
-            ${LANG !== "en" && t.id !== "numbers" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}`}
-          </button>`).join("")}</div>
+        <div class="grid">${t.signs.map((s, i) => signCard(t, s, i)).join("")}</div>
       </div></main>`;
   }
 
   // ---------- Video ----------
-  // A video is shown only once a fluent ISL signer has checked it (see video-checks.js).
+  // A video is shown only if it has a line in video-checks.js, which says who chose or checked it.
   function videoSource(t, s) {
     if (!(window.VIDEO_CHECKED || {})[s.key]) return { kind: "none" };
     const link = (window.VIDEO_LINKS || {})[s.key];
@@ -372,10 +423,10 @@
   }
   // A clip from a longer YouTube video (one letter of the alphabet video) plays as its own short video:
   // no YouTube controls, and it loops from its start to its end instead of running on into the next sign.
-  function clipFrame(src, title, cls) {
+  function clipFrame(src, s) {
     const clip = !!(src.start || src.end);
     const extra = "&autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3" + (clip ? "&enablejsapi=1&origin=" + encodeURIComponent(location.origin) : "");
-    return `<iframe${cls ? ` class="${cls}"` : ""}${clip ? ` data-clip="${src.start || 0},${src.end || 0}"` : ""} src="${ytEmbed(src, extra)}" title="${esc(title)}" allow="autoplay; encrypted-media"></iframe>`;
+    return `<iframe data-key="${esc(s.key)}"${clip ? ` data-clip="${src.start || 0},${src.end || 0}"` : ""} src="${ytEmbed(src, extra)}" title="${esc(label(topicOf(s), s))}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   }
   let ytApi = null;
   function loadYtApi() {
@@ -400,15 +451,34 @@
         onReady: () => {
           player.mute(); player.playVideo();
           fr._clip = { player, start };
+          fr._ready = true;
           timer = setInterval(() => {
             if (!document.body.contains(fr)) return clearInterval(timer);
             const t = player.getCurrentTime ? player.getCurrentTime() : 0;
             if (end && t >= end - 0.15) { player.seekTo(start, true); player.playVideo(); }
           }, 120);
         },
+        onError: () => videoBlocked(fr),
         onStateChange: e => { if (e.data === YT.PlayerState.ENDED) { player.seekTo(start, true); player.playVideo(); } }
       } });
-    }).catch(() => {});
+      // YouTube blocked (a school network, for example): the player never gets ready.
+      setTimeout(() => { if (!fr._ready) videoBlocked(fr); }, 12000);
+    }).catch(() => videoBlocked(fr));
+  }
+  // YouTube can't be reached: show the sign's picture if the site has one, or say that the video needs the internet,
+  // instead of a broken frame.
+  function videoBlocked(fr) {
+    if (!document.body.contains(fr)) return;
+    const s = TOPICS.flatMap(t => t.signs).find(x => x.key === fr.dataset.key);
+    if (!s) return;
+    const pic = pictureOf(s), box = document.createElement("div");
+    if (fr.closest("#stage")) {
+      const stage = fr.closest("#stage"), badge = stage.querySelector(".checked");
+      if (badge) badge.remove();
+      if (pic) { stage.classList.add("drawn"); stage.querySelectorAll("iframe").forEach(x => x.remove()); stage.insertAdjacentHTML("beforeend", `${pic.svg}<span class="picbadge">${esc(pic.chart ? T.picChart : T.picDrawn)}</span>`); wireVideo(); return; }
+      box.className = "ph"; box.innerHTML = `<span class="pic" aria-hidden="true">🎬</span><b>${esc(T.videoOffline)}</b><small>${esc(T.videoOfflineSub)}</small>`;
+      fr.replaceWith(box); wireVideo();
+    } else { box.innerHTML = pic ? pic.svg : `<span class="pic">${s.pic}</span>`; fr.replaceWith(...box.childNodes); }
   }
   new MutationObserver(() => document.querySelectorAll("iframe[data-clip]:not([data-wired])").forEach(wireClip))
     .observe(document.documentElement, { childList: true, subtree: true });
@@ -427,25 +497,25 @@
   }
   function stageHtml(t, s) {
     const src = videoSource(t, s);
-    const picture = pictureOf(s);
+    const picture = pictureOf(s), how = (window.SIGN_TEXT || {})[s.key] || {};
+    const words = (picture && picture.text) || how[LANG] ? `<p class="howto-text">${esc((picture && picture.text) || how[LANG])}</p>` : "";
     if (src.kind === "none" && picture) {
       const badge = picture.chart ? T.picChart : picture.by ? (picture.by === "-" ? T.picSigner : fill(T.picSignerName, { name: picture.by })) : T.picDrawn;
       return `<div class="stage drawn" id="stage">${picture.svg}<span class="picbadge">${esc(badge)}</span></div>
-        ${picture.text ? `<p class="howto-text">${esc(picture.text)}</p>` : ""}`;
+        ${words}`;
     }
-    const ph = `<div class="ph" id="ph">${s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`}
-      <b><span class="wave">👋</span> ${esc(T.videoSoon)}</b><small>${esc(T.videoSoonSub)}</small></div>`;
+    const ph = `<div class="ph" id="ph">${s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic" aria-hidden="true">🎬</span>`}
+      <b>${esc(T.videoSoon)}</b><small>${esc(T.videoSoonSub)}</small></div>`;
     const approval = (window.VIDEO_CHECKED || {})[s.key] || "";
     // A cartoon traced from a real signer says so; only a signer-checked video says "Checked".
     const badge = hidden => /^(Traced|AI)/.test(approval)
       ? `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${esc(/^AI/.test(approval) ? T.vidAI : T.vidTraced)}</span>`
       : `<span class="checked" id="checked"${hidden ? " hidden" : ""}>${icon("check")} ${esc(T.checkedBadge)}</span>`;
-    if (src.kind === "none") return `<div class="stage" id="stage">${ph}</div>`;
     if (src.kind === "youtube") {
       // Clips from a chosen reference video (not one an ISL signer checked for this site) say so.
       const chosen = /^Chosen/.test((window.VIDEO_CHECKED || {})[s.key] || "");
-      return `<div class="stage" id="stage">${chosen ? `<span class="checked" id="checked">${icon("play")} ${esc(T.vidChosen)}</span>` : badge(false)}${clipFrame(src, word(s))}</div>
-        ${picture && picture.text ? `<p class="howto-text">${esc(picture.text)}</p>` : ""}`;
+      return `<div class="stage" id="stage">${chosen ? `<span class="checked" id="checked">${icon("play")} ${esc(T.vidChosen)}</span>` : badge(false)}${clipFrame(src, s)}</div>
+        ${words}`;
     }
     return `<div class="stage" id="stage">${ph}${badge(true)}<video id="vid" src="${esc(src.url)}" muted loop playsinline autoplay preload="auto" hidden></video></div>`;
   }
@@ -475,7 +545,7 @@
     if (kind === "slow" && v) { const on = btn.getAttribute("aria-pressed") !== "true"; v.playbackRate = on ? 0.5 : 1; btn.setAttribute("aria-pressed", on); }
     if (kind === "mirror" && stage) { const on = stage.classList.toggle("mirrored"); btn.setAttribute("aria-pressed", on); }
   }
-  const vctl = `<div class="vctl">
+  const vctl = () => `<div class="vctl">
       <button data-vctl="again" disabled>${icon("again")}${esc(T.again)}</button>
       <button data-vctl="slow" aria-pressed="false" disabled>${icon("slow")}${esc(T.slow)}</button>
       <button data-vctl="mirror" aria-pressed="false" disabled>${icon("mirror")}${esc(T.mirror)}</button>
@@ -494,7 +564,7 @@
       if (instant || reduced()) o.remove();
       else { o.classList.add("closing"); setTimeout(() => o.remove(), 200); }
     }
-    document.body.classList.remove("sheet-open");
+    document.body.classList.remove("sheet-open"); app.inert = false;
   }
   function openSheet(t, head, body, dir) {
     const reuse = !!overlay;
@@ -504,11 +574,11 @@
       el.addEventListener("click", e => { if (e.target === el) dismiss(); });
       document.body.appendChild(el);
     }
-    overlay.className = "sheet" + (reuse ? " swap" + (dir === 0 ? " still" : dir < 0 ? " back" : "") : "");
+    overlay.className = "sheet" + (reuse ? " swap" + (dir === 0 ? " still" : dir < 0 ? " rev" : "") : "");
     overlay.style.setProperty("--c", `var(${t.color})`);
     overlay.innerHTML = `<div class="panel"><div class="panelhead"><span class="count">${head}</span>
       <button class="close" data-close aria-label="${esc(T.close)}">${icon("close")}</button></div><div class="content">${body}</div></div>`;
-    document.body.classList.add("sheet-open");
+    document.body.classList.add("sheet-open"); app.inert = true;   // Tab and screen readers stay in the sheet
     wireVideo();
     if (!overlay.querySelector("#camslot") && CAM()) CAM().stop();
     if (!reuse) overlay.querySelector(".close").focus();
@@ -528,7 +598,7 @@
     document.body.appendChild(b);
     setTimeout(() => b.remove(), 1000);
   }
-  function dismiss() { closeSheet(); game = null; camOn = false; quiet(() => current ? topicPage(current) : home()); }
+  function dismiss() { up(current ? current.id : ""); }
 
   // ---------- Camera practice (assets/camera.js) ----------
   // The sign's video (or its picture) shows small in the corner of the camera view.
@@ -536,14 +606,16 @@
   // this small size and needs no internet. Signs that move keep their video.
   function refHtml(t, s, showVideo) {
     const src = showVideo ? videoSource(t, s) : { kind: "none" };
-    const picture = pictureOf(s);
+    const picture = showVideo ? pictureOf(s) : null;   // in the game the answer stays hidden until "Show me"
     if (src.kind === "file") return `<video src="${esc(src.url)}" muted loop playsinline autoplay></video>`;
     const still = ((window.SIGN_CHECKS || {})[s.key] || {}).move === "still" || /^rule:/.test(((window.SIGN_CHECKS || {})[s.key] || {}).how || "");
     if (picture && (still || src.kind !== "youtube")) return picture.svg;
-    if (src.kind === "youtube") return clipFrame(src, word(s));
+    if (src.kind === "youtube") return clipFrame(src, s);
     return s.glyph ? `<span class="glyph">${esc(s.glyph)}</span>` : `<span class="pic">${s.pic}</span>`;
   }
   const camButton = s => `<button class="btn camtoggle" data-camera aria-pressed="${camOn}">${camOn ? `<span class="lbl">${icon("close")}${esc(T.camOff)}</span><small>${esc(T.camOffSub)}</small>` : `<span class="lbl">${icon("camera")}${esc(T.camTry)}</span><small>${esc(s && CAM() && CAM().checks && !CAM().checks(s.key) ? T.camTrySubMirror : T.camTrySub)}</small>`}</button>`;
+  // The hand tracker is a big download, so say so before it starts (until it has been downloaded once).
+  const camSize = () => CAM() && !CAM().downloaded() ? `<p class="note camsize">${esc(T.camSize)}</p>` : "";
   function startCamera(t, s, showVideo, onSuccess) {
     const slot = overlay && overlay.querySelector("#camslot");
     if (!slot || !CAM()) return;
@@ -557,22 +629,30 @@
   function signSheet(t, i, cheer, dir) {
     const s = t.signs[i];
     const got = !!stars[s.key];
+    const teach = CAM() && CAM().signer();   // an ISL signer can teach the camera any sign
+    if (camOn && !(teach || s.ready)) camOn = false;
+    current = t; shown = s;
     openSheet(t, esc(fill(T.of, { a: i + 1, b: t.signs.length })), `
-      <div class="side side-a">${camOn ? `<div id="camslot" class="camslot"></div>` : stageHtml(t, s) + vctl}</div>
+      <div class="side side-a">${camOn ? `<div id="camslot" class="camslot"></div>` : stageHtml(t, s) + (s.ready ? vctl() : "")}</div>
       <div class="side side-b">
       <div class="wordline"><span class="w">${esc(label(t, s))}</span>${LANG !== "en" && t.id !== "alphabet" ? `<span class="sub">${esc(s.word.en)}</span>` : ""}</div>
       <p class="tip">${esc(t.tip[LANG])}</p>
       <div class="actions">
-        ${camButton(s)}
-        <button class="btn star" data-did="${i}" aria-pressed="${got}"><span class="lbl">${icon("star")}${esc(T.didIt)}</span><small>${esc(got ? T.starEarned : T.tapStar)}</small></button>
+        ${teach || s.ready ? camButton(s) : ""}
+        ${s.ready ? `<button class="btn star" data-did="${i}" aria-pressed="${got}"><span class="lbl">${icon("star")}${esc(T.didIt)}</span><small>${esc(got ? T.starEarned : T.tapStar)}</small></button>` : ""}
       </div>
+      ${(teach || s.ready) && !camOn ? camSize() : ""}
       <p class="cheer${cheer ? " pop" : ""}" aria-live="polite">${cheer ? esc(cheer) : ""}</p>
       <div class="nav">
         <button data-step="${i - 1}" ${i === 0 ? "disabled" : ""}>${icon("back")}${esc(T.prev)}</button>
         <button data-step="${i + 1}" ${i === t.signs.length - 1 ? "disabled" : ""}>${esc(T.next)}${icon("next")}</button>
       </div>
       </div>`, dir);
-    if (!camOn && CAM() && CAM().preload) CAM().preload();
+    // The camera's samples load now (small); its hand tracker (large) only when the camera is switched on.
+    if (!camOn && CAM()) CAM().ready().then(() => {
+      const b = overlay && shown === s && overlay.querySelector("[data-camera] small");
+      if (b && !camOn) b.textContent = CAM().checks(s.key) ? T.camTrySub : T.camTrySubMirror;
+    });
     if (camOn) startCamera(t, s, true, () => {
       // The camera saw the sign: give the star without redrawing the sheet (the camera keeps running).
       stars[s.key] = true; save();
@@ -585,9 +665,12 @@
 
   // "Sign it!" game: a picture appears, the child signs it, a grown-up taps the result.
   let game = null;
+  let shown = null;   // the sign on the open sheet
   function startGame(t) {
     current = t;
-    const order = t.signs.map(s => s.i).sort(() => Math.random() - .5).slice(0, 5);
+    const order = ready(t).map(s => s.i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    order.length = Math.min(5, order.length);
     game = { t, order, at: 0, score: 0, reveal: false };
     gameCard();
   }
@@ -600,18 +683,19 @@
         <div class="scorestars" role="img" aria-label="${esc(fill(T.gameSummary, { s: score, n: order.length }))}">${Array.from({ length: order.length }, (_, k) => `<span class="${k < score ? "" : "off"}">${icon("star")}</span>`).join("")}</div>
         <p class="tip">${esc(fill(T.gameSummary, { s: score, n: order.length }))}</p>
         <div class="actions"><button class="btn primary" data-play="${t.id}">${esc(T.playAgain)}</button><button class="btn star" data-close>${esc(T.done)}</button></div>`);
-      game = null; return;
+      return;
     }
     const s = t.signs[order[at]];
     const big = s.glyph ? `<span class="bigpic glyph">${esc(s.glyph)}</span>` : `<span class="bigpic">${s.pic}</span>`;
     openSheet(t, esc(fill(T.gameAsk, { a: at + 1, b: order.length })), `
-      ${camOn ? `<div id="camslot" class="camslot"></div>` : game.reveal ? stageHtml(t, s) + vctl : big}
+      ${camOn ? `<div id="camslot" class="camslot"></div>` : game.reveal ? stageHtml(t, s) + vctl() : big}
       <div class="wordline"><span class="w">${esc(label(t, s))}</span></div>
       <div class="actions">
         <button class="btn star" data-reveal ${game.reveal ? "disabled" : ""}><span class="lbl">${icon("eye")}${esc(T.showMe)}</span><small>${esc(T.showMeSub)}</small></button>
         <button class="btn primary" data-got><span class="lbl">${icon("star")}${esc(T.gotIt)}</span><small>${esc(T.gotItSub)}</small></button>
       </div>
       <div class="actions" style="grid-template-columns:1fr">${camButton(s)}</div>
+      ${camOn ? "" : camSize()}
       <div class="nav"><span></span><button data-skip>${esc(T.skip)}${icon("skip")}</button></div>`, game.still ? 0 : 1);
     game.still = false;
     if (camOn) {
@@ -623,23 +707,67 @@
     }
   }
 
-  // ---------- Routing and events ----------
-  function route() {
-    closeSheet(); camOn = false;
-    go(() => { if (!user && mode !== "guest") return signinPage(); current ? topicPage(current) : home(); });
+  // ---------- Pages and the Back button ----------
+  // Every page has its own address: "" home, #family a topic, #family/mother a sign, #family/play the game, #privacy.
+  // So the phone's Back button goes back one page (and closes an open sign), and a link to one sign can be shared.
+  // history.state.d counts the pages opened on this visit: 0 means there is no page of ours to go back to.
+  const depth = () => (history.state && history.state.d) || 0;
+  function parse() {
+    let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+    const [a, b] = h.split("/"), t = TOPICS.find(x => x.id === a);
+    if (a === "privacy") return { page: "privacy" };
+    if (a === "signin" && cloudReady && !user) return { page: "signin" };
+    if (!t) return { page: "home" };
+    if (b === "play") return { page: "game", t };
+    const s = b && t.signs.find(x => x.file === b);
+    return s ? { page: "sign", t, s } : { page: "topic", t };
   }
+  function visit(hash, replace) {
+    history[replace ? "replaceState" : "pushState"]({ d: depth() + (replace ? 0 : 1) }, "", hash ? "#" + hash : location.pathname + location.search);
+  }
+  const open = hash => { visit(hash); show(); };
+  // Up one level: the page this one was opened from, or its parent when it was opened from a link.
+  function up(hash) { if (depth() > 0) history.back(); else { visit(hash, true); show(); } }
+  function show(dir) {
+    const r = parse(), was = overlay && shown;
+    const name = r.page === "sign" ? label(r.t, r.s) : r.t ? r.t.name[LANG] : r.page === "privacy" ? T.privacyTitle : "";
+    document.title = (name ? name + " · " : "") + T.brand;
+    if (r.page === "sign" || r.page === "game") {
+      if (current !== r.t || !app.querySelector(".topichead")) topicPage(r.t);
+      if (r.page === "sign") { game = null; signSheet(r.t, r.s.i, "", dir); }
+      else if (!game || game.t !== r.t) startGame(r.t); else gameCard();
+      return;
+    }
+    const stay = !!overlay && r.page === "topic";
+    closeSheet(); game = null; shown = null; camOn = false;
+    const draw = () => { if (r.page === "topic") topicPage(r.t); else if (r.page === "privacy") privacyPage(); else if (r.page === "signin") signinPage(); else home(); };
+    if (stay) {
+      quiet(draw);
+      const card = was && app.querySelector(`[data-sign="${was.i}"]`);   // back to the sign that was open
+      if (card) card.focus({ preventScroll: true });
+    } else go(() => { draw(); toTop(); });
+  }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("popstate", () => show());
+
+  // ---------- Events ----------
 
   document.addEventListener("click", e => {
-    const el = e.target.closest("[data-acct],[data-go],[data-topic],[data-sign],[data-close],[data-did],[data-step],[data-play],[data-got],[data-skip],[data-reveal],[data-vctl],[data-google],[data-guest],[data-authview],[data-forgot],[data-signout],[data-camera]");
+    const el = e.target.closest("[data-acct],[data-go],[data-up],[data-open],[data-privacy],[data-signin],[data-topic],[data-sign],[data-close],[data-did],[data-step],[data-play],[data-got],[data-skip],[data-reveal],[data-vctl],[data-google],[data-guest],[data-authview],[data-forgot],[data-signout],[data-camera]");
     if (!el) return;
     const d = el.dataset;
     if ("acct" in d) { acctMenu(); return; }
-    if (d.go) { closeSheet(); current = null; go(() => { home(); toTop(); }); }
-    else if (d.topic) go(() => { topicPage(TOPICS.find(t => t.id === d.topic)); toTop(); });
-    else if ("sign" in d) signSheet(current, +d.sign);
+    if (d.go) { if (parse().page !== "home") up(""); else toTop(); }
+    else if ("up" in d) up("");
+    else if (d.open) open(d.open);
+    else if ("privacy" in d) open("privacy");
+    else if ("signin" in d) open("signin");
+    else if (d.topic) open(d.topic);
+    else if ("sign" in d) open(current.id + "/" + current.signs[+d.sign].file);
     else if ("step" in d) {
-      const from = +overlay.querySelector("[data-did]").dataset.did, dir = +d.step > from ? 1 : -1;
-      signSheet(current, +d.step, "", dir);
+      // The next sign takes this one's place, so Back still goes to the topic.
+      const dir = +d.step > shown.i ? 1 : -1;
+      visit(current.id + "/" + current.signs[+d.step].file, true); show(dir);
       // Keep keyboard focus on the same arrow so Next can be pressed again.
       const nb = overlay.querySelectorAll("[data-step]")[dir > 0 ? 1 : 0];
       (nb && !nb.disabled ? nb : overlay.querySelector(".close")).focus();
@@ -652,22 +780,21 @@
       const sb = overlay.querySelector("[data-did]");
       if (sb) { sb.focus(); if (stars[s.key]) burst(sb); }
     }
-    else if (d.play) startGame(TOPICS.find(t => t.id === d.play));
+    else if (d.play) { if (parse().page === "game") startGame(current); else open(d.play + "/play"); }
     else if ("reveal" in d) { game.reveal = true; game.still = true; gameCard(); }
     else if ("got" in d) { burst(el); const s = game.t.signs[game.order[game.at]]; stars[s.key] = true; save(); game.score++; game.at++; game.reveal = false; gameCard(); }
     else if ("skip" in d) { game.at++; game.reveal = false; gameCard(); }
     else if (d.vctl) videoControl(d.vctl, el);
     else if ("camera" in d) {
       camOn = !camOn;
-      if (game) { game.still = true; gameCard(); } else if (current && overlay) signSheet(current, +overlay.querySelector("[data-did]").dataset.did, "", 0);
+      if (game) { game.still = true; gameCard(); } else if (current && overlay) signSheet(current, shown.i, "", 0);
     }
     else if ("google" in d) googleSignIn();
-    else if ("guest" in d) { mode = "guest"; store.set("hsh-mode", "guest"); route(); }
+    else if ("guest" in d) up("");
     else if (d.authview) { authView = d.authview; go(signinPage); }
     else if ("forgot" in d) forgot();
     else if ("signout" in d) {
-      mode = ""; store.set("hsh-mode", "");
-      if (user && fb) fb.auth.signOut(); else route();
+      if (user && fb) fb.auth.signOut();
     }
   });
   document.addEventListener("submit", e => { if (e.target.id === "authform") { e.preventDefault(); emailAuth(); } });
@@ -698,7 +825,11 @@
     }, { passive: true });
   }
 
-  route();
+  sortSigns();
+  show();
   intro();
+  // A signer may have taught a sign with no video: once the camera's samples are here, its picture counts too.
+  if (CAM()) CAM().ready().then(() => { if (sortSigns() && !overlay) show(); });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   if (cloudReady) initFirebase().catch(e => { console.warn("Firebase did not load", e); });
 })();

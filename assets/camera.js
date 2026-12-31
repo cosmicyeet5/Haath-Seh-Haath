@@ -839,7 +839,7 @@
       const out = { hands, pose, brightHands, closeHands };
       return out;
     })();
-    models.catch(() => { models = null; });
+    models.then(() => store.set("hsh-cam-ready", true), () => { models = null; });
     return models;
   }
 
@@ -868,6 +868,7 @@
         <video class="camvid" playsinline muted autoplay></video>
         <canvas class="camdraw"></canvas>
         <div class="campip" aria-hidden="true">${opts.refHtml || ""}</div>
+        <button class="pipbtn" data-cam="pip" aria-pressed="false" aria-label="${esc(L.camPipBig)}">⤢</button>
         <div class="cambig" hidden></div>
         <span class="camrec" hidden>● ${esc(L.camRecording)}</span>
         <div class="camwait"><span class="spin" aria-hidden="true"></span><span>${esc(L.camLoading)}</span></div>
@@ -950,7 +951,7 @@
     slot.innerHTML = panelHtml(opts, mode);
     const q = sel => slot.querySelector(sel);
     ui = { slot, opts, mode, video: q(".camvid"), canvas: q(".camdraw"), state: q(".camstate"), hint: q(".camhint"), big: q(".cambig"), rec: q(".camrec"), wait: q(".camwait"), light: q(".camlight"), list: q(".camlist") };
-    Object.assign(S, { auto: null, steps: null, mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
+    Object.assign(S, { keepHint: 0, auto: null, steps: null, mark: null, marks: null, fix: null, lastOkAt: 0, frames: [], recording: null, ruleOkSince: 0, hints: [], shownHint: "", hintAt: 0, done: false, lastHandsAt: performance.now(), startAt: performance.now() });
     slot.querySelector(".cam").addEventListener("click", onClick);
     const L = T();
     say(L.camLoading, "");
@@ -1539,6 +1540,21 @@
     ui.big.classList.remove("pop"); if (pop) { void ui.big.offsetWidth; ui.big.classList.add("pop"); }
   }
 
+  // The sign in the corner can be made larger: with its button, or by itself after a try that wasn't right.
+  let pipTimer = 0;
+  function pip(big) {
+    clearTimeout(pipTimer);
+    if (!ui) return;
+    ui.slot.querySelector(".camstage").classList.toggle("pipbig", big);
+    ui.slot.querySelector(".pipbtn").setAttribute("aria-pressed", big);
+  }
+  function pipReplay() {
+    const mine = ui;
+    if (!mine || !mine.slot.querySelector(".campip iframe, .campip video, .campip img, .campip svg")) return;   // nothing to show again
+    if (mine.slot.querySelector(".pipbtn").getAttribute("aria-pressed") === "true") return;   // already large: leave it
+    pipTimer = setTimeout(() => { if (ui !== mine || S.recording || S.done) return; pip(true); pipTimer = setTimeout(() => { if (ui === mine) pip(false); }, 4500); }, 900);
+  }
+
   // ---------- ?debug=1: save a real try, to tune the checking from it ----------
   // Keeps the last 6 seconds of hand and body points (numbers only, never the picture) and, on a press, downloads
   // them as a file on this device. Nothing is sent anywhere. tools/replay-try.js checks a saved try again.
@@ -1585,7 +1601,8 @@
   function watchMoving(fr) {
     const L = T(), A = S.auto || (S.auto = { buf: [], coolUntil: 0, needDown: false, upSince: 0, track: [] });
     A.buf.push(fr); if (A.buf.length > AUTO.pre) A.buf.shift();
-    if (!fr.hands.length && fr.t - S.lastHandsAt > 2500 && fr.t - S.startAt > 2500) say(null, lightHint());
+    // The correction after a try stays up for 6 seconds: the learner has just put their hands down to read it.
+    if (!fr.hands.length && fr.t > (S.keepHint || 0) && fr.t - S.lastHandsAt > 2500 && fr.t - S.startAt > 2500) say(null, lightHint());
     else if (fr.hands.length && [L.camShowHandsLight, L.camDark, L.camBacklit].includes(ui.hint.textContent)) say(null, "");
     const up = handsUp(fr);
     if (A.needDown) {
@@ -1699,7 +1716,10 @@
       const w = ui.opts.wordOf ? ui.opts.wordOf(other.key) : other.key;
       say(L.camNotQuite, fill(L.camLooksLike, { w }) + " " + hint);
     } else say(close ? L.camAlmost : L.camNotQuite, hint);
-    showBig(close ? "👍" : "💪", true);
+    S.keepHint = performance.now() + 6000;
+    showBig(close ? "🙂" : "🔁", true);   // no hand emoji here: a child could copy it as the sign
+    // Show the sign again, large, for a few seconds: a child who can't read yet sees what to copy.
+    pipReplay();
   }
 
   // ---------- Pictures from the signer's recording ----------
@@ -1829,6 +1849,7 @@ ${lines.join(",\n")}
     }
     else if (k === "export") exportTemplates();
     else if (k === "savetry") saveTry();
+    else if (k === "pip") pip(b.getAttribute("aria-pressed") !== "true");
     else if (k === "picok") {
       const loc = localTemplates(), e = loc[ui.opts.key];
       if (!e) return;
@@ -1840,17 +1861,16 @@ ${lines.join(",\n")}
     }
   }
 
-  // Start loading the hand tracker early (on a sign page), so "Try with camera" opens at once.
-  // Skipped when the device asks to save data.
-  function preload() {
-    const c = navigator.connection || {};
-    if (c.saveData || /2g/.test(c.effectiveType || "")) return;
-    const go = () => { loadModels().catch(() => {}); loadTemplates(); };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
-  }
+  // The hand tracker (about 20 MB to download) loads only when the camera is switched on, never in the background:
+  // many families pay for data by the day. After the first time it is kept on the device (sw.js).
 
   window.HSHCamera = {
-    open, stop, pictureFor, preload,
+    open, stop, pictureFor,
+    // The signers' samples (small). Until they are here, checks() can't tell which signs the camera knows.
+    ready: loadTemplates,
+    signer: signerMode,
+    // Whether the hand tracker has been downloaded on this device before.
+    downloaded: () => !!store.get("hsh-cam-ready", false),
     // Whether the camera can check this sign (false: mirror practice only, no signer has taught it yet).
     checks: key => { try { return modeFor(key).kind !== "practice"; } catch (e) { return true; } },
     supported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
