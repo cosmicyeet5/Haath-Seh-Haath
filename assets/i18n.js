@@ -778,6 +778,7 @@ Object.assign(window.STRINGS.mr, {
 Object.assign(window.STRINGS.en, {
   todayTitle: "Today's three signs",
   soon: "Coming soon",
+  camCannot: "This device can't run the hand checker, so the camera is only a mirror. Copy the sign and a grown-up checks.",
   camSize: "The first time, the camera tool downloads about 20 MB. Wi-Fi is best.",
   camPipBig: "Make the sign bigger or smaller",
   videoOffline: "This video needs the internet",
@@ -795,6 +796,7 @@ Object.assign(window.STRINGS.en, {
 Object.assign(window.STRINGS.hi, {
   todayTitle: "आज के तीन संकेत",
   soon: "जल्द आएगा",
+  camCannot: "यह डिवाइस हाथ जाँचने वाला टूल नहीं चला सकता, इसलिए कैमरा सिर्फ़ आईना है। संकेत की नकल करें, और कोई बड़ा जाँचे।",
   camSize: "पहली बार कैमरे का टूल लगभग 20 MB डाउनलोड होता है। Wi-Fi हो तो बेहतर है।",
   camPipBig: "संकेत को बड़ा या छोटा करें",
   videoOffline: "इस वीडियो के लिए इंटरनेट चाहिए",
@@ -812,6 +814,7 @@ Object.assign(window.STRINGS.hi, {
 Object.assign(window.STRINGS.mr, {
   todayTitle: "आजचे तीन संकेत",
   soon: "लवकरच",
+  camCannot: "या डिव्हाइसवर हात तपासणारे टूल चालत नाही, म्हणून कॅमेरा फक्त आरसा आहे. संकेत करा, मोठ्यांनी तपासा.",
   camSize: "पहिल्या वेळी कॅमेऱ्याचे टूल सुमारे 20 MB डाउनलोड होते. Wi-Fi असेल तर उत्तम.",
   camPipBig: "संकेत मोठा किंवा लहान करा",
   videoOffline: "या व्हिडिओसाठी इंटरनेट हवे",

@@ -787,6 +787,7 @@
     return out;
   }
   function modeFor(key) {
+    if (cannot) return { kind: "practice" };
     const tpl = allTemplates()[key];
     if (tpl && tpl.samples && tpl.samples.length) {
       const model = modelOf(key, tpl);
@@ -801,15 +802,22 @@
 
   // ---------- MediaPipe ----------
   let models = null;
+  // The tracker needs the device's graphics (WebGL). Some phones don't have it, and a phone can take it away halfway
+  // (it stops finding hands, with no error). It is then loaded again; if that fails within half a minute, the camera is
+  // only a mirror (cannot).
+  let cannot = false, revivedAt = -1e9;
   function loadModels() {
     if (models) return models;
     models = (async () => {
       const vision = await import(VENDOR + "vision_bundle.mjs");
       const files = await vision.FilesetResolver.forVisionTasks(VENDOR + "wasm");
-      const make = async (Kind, opts) => {
-        try { return await Kind.createFromOptions(files, Object.assign({}, opts, { baseOptions: Object.assign({}, opts.baseOptions, { delegate: "GPU" }) })); }
-        catch (e) { return await Kind.createFromOptions(files, Object.assign({}, opts, { baseOptions: Object.assign({}, opts.baseOptions, { delegate: "CPU" }) })); }
+      let lost = false;
+      const on = (Kind, opts, delegate) => {
+        const canvas = document.createElement("canvas");
+        canvas.addEventListener("webglcontextlost", () => { lost = true; });
+        return Kind.createFromOptions(files, Object.assign({}, opts, { canvas, baseOptions: Object.assign({}, opts.baseOptions, { delegate }) }));
       };
+      const make = async (Kind, opts) => { try { return await on(Kind, opts, "GPU"); } catch (e) { return on(Kind, opts, "CPU"); } };
       const hands = await make(vision.HandLandmarker, {
         baseOptions: { modelAssetPath: VENDOR + "hand_landmarker.task" }, runningMode: "VIDEO", numHands: 4,
         minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4
@@ -836,7 +844,7 @@
         }).then(h => (out.close = h)).catch(() => null);
         return out.close || null;
       };
-      const out = { hands, pose, brightHands, closeHands };
+      const out = { hands, pose, brightHands, closeHands, lost: () => lost };
       return out;
     })();
     models.then(() => store.set("hsh-cam-ready", true), () => { models = null; });
@@ -914,7 +922,7 @@
     const L = T();
     const chk = (window.SIGN_CHECKS || {})[key] || {};
     const lock = `🔒 ${esc(L.camPrivate)}`;
-    if (mode.kind === "practice") return `${lock}<br><span class="practice">🪞 ${esc(L.camPractice)}</span>`;
+    if (mode.kind === "practice") return `${lock}<br><span class="practice">🪞 ${esc(cannot ? L.camCannot : L.camPractice)}</span>`;
     const level = { high: L.camLevelHigh, medium: L.camLevelMedium, low: L.camLevelLow }[chk.level || "medium"];
     const notes = (chk.notes || []).map(n => L["camNote_" + n]).filter(Boolean);
     const local = mode.kind === "template" && mode.tpl.local ? ` ${esc(L.camLocalOnly)}` : "";
@@ -957,7 +965,7 @@
     say(L.camLoading, "");
     let m;
     try {
-      const [st, md] = await Promise.all([getStream(), loadModels()]);
+      const [st, md] = await Promise.all([getStream(), cannot ? null : loadModels()]);
       m = md;
       if (my !== loopId) return;
       ui.video.srcObject = st;
@@ -976,8 +984,28 @@
     }
     ui.wait.hidden = true;
     slot.querySelectorAll("[data-cam=go],[data-cam=rec]").forEach(b => b.disabled = false);
-    say(mode.kind === "template" ? (mode.live ? L.camReadyRule : L.camReadyTemplate) : mode.kind === "rule" ? L.camReadyRule : L.camReadyPractice, "");
-    loop(my, m);
+    say(readyText(mode), "");
+    if (m) loop(my, m);
+  }
+
+  function readyText(mode) {
+    const L = T();
+    return mode.kind === "template" ? (mode.live ? L.camReadyRule : L.camReadyTemplate) : mode.kind === "rule" ? L.camReadyRule : L.camReadyPractice;
+  }
+
+  async function trackerBroke(my, m) {
+    const { slot, opts } = ui;
+    for (const t of [m.hands, m.pose, m.bright, m.close]) try { if (t) t.close(); } catch (e) { /* already gone */ }
+    models = null;
+    say(T().camLoading, "");
+    if (performance.now() - revivedAt > 30000) {
+      revivedAt = performance.now();
+      const again = await loadModels().catch(() => null);
+      if (my !== loopId || !ui) return;
+      if (again) { say(readyText(ui.mode), ""); return loop(my, again); }
+    }
+    cannot = true;
+    open(slot, opts);
   }
 
   function say(state, hint) {
@@ -988,13 +1016,18 @@
 
   function loop(my, m) {
     const v = ui.video;
+    let bad = 0;
     const step = () => {
       if (my !== loopId || !ui) return;
+      if (m.lost && m.lost()) return trackerBroke(my, m);
       if (v.readyState >= 2 && v.videoWidth) {
         let ts = Math.round(performance.now()); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-        const fr = detect(m, v, ts);
-        onFrame(fr);
-        draw(fr, v);
+        let fr = null;
+        try { fr = detect(m, v, ts); bad = 0; } catch (e) {
+          if (++bad === 1) console.warn("The hand tracker failed on a frame", e);
+          if (bad >= 5) return trackerBroke(my, m);
+        }
+        if (fr) { onFrame(fr); draw(fr, v); }
       }
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
     };

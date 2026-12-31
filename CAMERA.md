@@ -13,6 +13,8 @@ on phones and computers, in the sign pages and in the **Sign it!** game.
   shows the video. The table of letters further down was written from the chart and is out of date for the vowels.
 * **The hand tracker (about 20 MB) downloads only when the camera is switched on**, with its size shown first, and is then kept on the
   device (`sw.js`). It used to download in the background on every sign page. Any "faster start" note below is out of date.
+* **When the phone's graphics fail**, the hand tracker is loaded again. If that fails too, or the phone has none (no WebGL), the
+  camera says it is only a mirror. Before, checking stopped without a word while the page still said "hold it still".
 * **Honest confidence.** C, J, N, R, S, Y, M and Q did worst on a signer left out of the samples, so they are now `level: "low"`
   ("only a hint, a grown-up should check too"). No sign says any more that the camera "checks it well".
 * **After a try that wasn't right**, the sign plays large in the corner for a few seconds, and the correction stays up for 6 seconds

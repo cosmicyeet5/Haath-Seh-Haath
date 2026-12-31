@@ -1,5 +1,6 @@
 // Opens the real pages in Chrome, on a phone-sized screen with a pretend camera, and uses them like a family would.
 //   npm install --no-save puppeteer-core axe-core && node tests/browser.mjs
+// Name parts to run only those, side by side: node tests/browser.mjs use & node tests/browser.mjs looks
 // CHROME=/path/to/chrome if it isn't at /usr/bin/google-chrome. SHOTS=folder also saves screenshots.
 import http from "node:http";
 import fs from "node:fs";
@@ -24,14 +25,16 @@ const server = http.createServer((q, r) => {
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const base = `http://localhost:${server.address().port}/`;
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const chrome = (...more) => puppeteer.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", ...more] });
+// The hand tracker needs WebGL; test machines have no graphics card, so Chrome draws in software.
+const browser = await chrome("--use-angle=swiftshader", "--enable-unsafe-swiftshader");
 
 let failed = 0, n = 0;
 const ok = (name, good, more) => { n++; if (!good) failed++; console.log((good ? "ok   " : "FAIL ") + name + (good || more == null ? "" : "\n     " + (typeof more === "string" ? more : JSON.stringify(more)))); };
 
 // Each visitor is a fresh browser profile. YouTube is replaced by a stand-in ("works") or cut off ("blocked").
-async function visitor({ youtube = "works", width = 390, height = 844 } = {}) {
-  const cx = await browser.createBrowserContext(), page = await cx.newPage();
+async function visitor({ youtube = "works", width = 390, height = 844, on = browser } = {}) {
+  const cx = await on.createBrowserContext(), page = await cx.newPage();
   await page.setViewport({ width, height, isMobile: width < 700, hasTouch: width < 700 });
   const seen = { errors: [], urls: [], bytes: 0 };
   page.on("pageerror", e => seen.errors.push(String(e.message || e)));
@@ -57,7 +60,8 @@ async function visitor({ youtube = "works", width = 390, height = 844 } = {}) {
   };
   return v;
 }
-const run = async (name, fn) => { try { await fn(); } catch (e) { ok(name, false, String(e.stack || e).split("\n").slice(0, 3).join(" | ")); } };
+const only = process.argv.slice(2);
+const run = async (name, fn) => { if (only.length && !only.includes(name === "accessibility" ? "looks" : "use")) return; try { await fn(); } catch (e) { ok(name, false, String(e.stack || e).split("\n").slice(0, 3).join(" | ")); } };
 
 for (const lang of ["en", "hi", "mr"]) await run(lang, async () => {
   const v = await visitor();
@@ -144,6 +148,33 @@ await run("data and camera", async () => {
   await v.open("en#family/mother"); await v.tap("[data-camera]"); await wait(4000);
   ok("moving signs have no Start button either", !(await v.count("[data-cam=go]")) && !/press start/i.test(await v.text(".cam")));
   await v.shot("camera-moving");
+  ok("no errors", !v.seen.errors.length, v.seen.errors);
+  await v.cx.close();
+});
+
+await run("no graphics", async () => {
+  const plain = await chrome("--disable-gpu", "--disable-software-rasterizer");
+  try {
+    const v = await visitor({ on: plain });
+    await v.open("en#alphabet/c"); await v.tap("[data-camera]");
+    await v.page.waitForFunction(() => /only a mirror/.test(document.querySelector(".camnote")?.innerText), { timeout: 60000 }).catch(() => {});
+    ok("a device that can't run the hand tracker says the camera is only a mirror", /only a mirror/.test(await v.text(".camnote")) && !/hold it still/.test(await v.text(".camsay")), await v.text(".cam"));
+    await v.tap("[data-step='3']");
+    ok("and doesn't promise to check the next sign", !(await v.count(".camlist")) && !/hold it still/.test(await v.text(".sheet")), await v.text(".cam"));
+    ok("no errors", !v.seen.errors.length, v.seen.errors);
+  } finally { await plain.close(); }
+});
+
+await run("graphics lost halfway", async () => {
+  const v = await visitor();
+  await v.page.evaluateOnNewDocument(() => { window.gls = []; const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { const c = get.call(this, t, ...a); if (c && /webgl/.test(t) && !gls.includes(c)) gls.push(c); return c; }; });
+  await v.open("en#alphabet/c"); await v.tap("[data-camera]");
+  const ready = () => v.page.waitForFunction(() => document.querySelector(".camwait")?.hidden && /hold it still/.test(document.querySelector(".camstate").innerText), { timeout: 60000 });
+  await ready(); await wait(1500);
+  const had = await v.page.evaluate(() => { const n = gls.length; gls.forEach(c => c.getExtension("WEBGL_lose_context").loseContext()); return n; });
+  await v.page.waitForFunction(n => gls.slice(n).filter(c => !c.isContextLost()).length >= 2, { timeout: 60000 }, had).catch(() => {});
+  await ready(); await wait(1000);
+  ok("if the phone drops the hand tracker, it is loaded again and goes on checking", had >= 2 && await v.page.evaluate(n => gls.slice(n).filter(c => !c.isContextLost()).length >= 2, had) && await v.count(".camlist") === 1, await v.text(".cam"));
   ok("no errors", !v.seen.errors.length, v.seen.errors);
   await v.cx.close();
 });
