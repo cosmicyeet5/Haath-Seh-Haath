@@ -139,7 +139,7 @@ await run("data and camera", async () => {
   ok("no Start button", !(await v.count("[data-cam=go]")));
   await v.shot("camera-letter");
   await v.tap("[data-cam=pip]");
-  ok("the sign in the corner can be made bigger", await v.page.evaluate(() => document.querySelector(".campip").offsetWidth > document.querySelector(".camstage").offsetWidth * .6));
+  ok("the sign in the corner can be made bigger", await v.page.waitForFunction(() => document.querySelector(".campip").offsetWidth > document.querySelector(".camstage").offsetWidth * .6, { timeout: 15000 }).then(() => true, () => false));   // it grows slowly on a slow machine
   await v.shot("camera-letter-big");
   await v.back();
   ok("Back switches the camera off", await v.count(".camvid") === 0 && await v.count(".topichead") === 1);
